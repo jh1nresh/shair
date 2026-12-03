@@ -1,0 +1,45 @@
+services:
+  shair:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3104:3104"
+    environment:
+      NODE_ENV: production
+      PORT: "3104"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3104}
+      SHAIR_DB_PATH: /app/data/shair.db
+      SHAIR_SEED: ${SHAIR_SEED:-true}
+      SHAIR_DEMO_MODE: ${SHAIR_DEMO_MODE:-false}
+      SHAIR_ADMIN_PASSWORD: ${SHAIR_ADMIN_PASSWORD:-change-me-admin-password}
+      SHAIR_SESSION_SECRET: ${SHAIR_SESSION_SECRET:-change-me-32-char-random-session-secret}
+      SHAIR_IP_SALT: ${SHAIR_IP_SALT:-change-me-random-ip-salt}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_replace_with_stripe_secret}
+      DATABASE_URL: postgresql://shair:${POSTGRES_PASSWORD:-shair_dev_password}@postgres:5432/shair
+    volumes:
+      - shair_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shair
+      POSTGRES_USER: shair
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shair_dev_password}
+    volumes:
+      - shair_pgdata:/var/lib/postgresql/data
+      - ./db/schema.postgres.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shair -d shair"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  shair_data:
+  shair_pgdata:
