@@ -10,10 +10,9 @@ import {
   CreditCard,
   Download,
   Lock,
+  MousePointerClick,
   RefreshCcw,
   ShieldAlert,
-  Sparkles,
-  Terminal,
   Webhook,
 } from 'lucide-react';
 import { ShairMark } from './PoweredByBadge';
@@ -22,24 +21,24 @@ const FLOW_STEPS = [
   {
     id: 'click',
     step: '01',
-    label: 'Partner Link Click',
-    badge: '?via=sarah',
-    icon: Sparkles,
+    label: 'Partner link click',
+    meta: '?via=sarah',
+    icon: MousePointerClick,
     title: 'Visitor lands via ?via=sarah',
-    desc: 'Your 2.1 KB first-party script validates the handle against strict alphanumeric rules (blocking XSS/cookie injection) and logs the click.',
+    desc: 'The 2.1 KB first-party script validates the referral handle against strict alphanumeric rules to prevent cookie injection, then records the click.',
     code: `GET https://yourapp.com/?via=sarah
-→ <script src="https://shair.yourapp.com/shair.js" data-program="pulseflow">
-→ POST /api/track/click  { code: "sarah", visitorId: "vis_8k39a2" }
-← 201 Created  { attributed: true, cookieWindowDays: 60 }`,
+-> <script src="https://shair.yourapp.com/shair.js" data-program="pulseflow">
+-> POST /api/track/click  { code: "sarah", visitorId: "vis_8k39a2" }
+<- 201 Created  { attributed: true, cookieWindowDays: 60 }`,
   },
   {
     id: 'cookie',
     step: '02',
-    label: 'First-Party Cookie',
-    badge: '60d SameSite=Lax',
+    label: 'First-party cookie',
+    meta: '60d SameSite=Lax',
     icon: Cookie,
-    title: 'Zero third-party trackers, ad-blocker resilient',
-    desc: 'Shair stores a clean first-party cookie and exposes window.Shair.referral so your backend passes attribution directly into Stripe Checkout.',
+    title: 'Ad-blocker resilient first-party attribution',
+    desc: 'Shair writes a first-party cookie and exposes window.Shair.referral so your server passes attribution directly into Stripe Checkout.',
     code: `Set-Cookie: shair_ref=sarah; Path=/; Max-Age=5184000; SameSite=Lax
 
 // In your Checkout Session creation:
@@ -53,33 +52,33 @@ const session = await stripe.checkout.sessions.create({
   {
     id: 'webhook',
     step: '03',
-    label: 'Stripe Webhook',
-    badge: 'HMAC-SHA256',
+    label: 'Stripe webhook',
+    meta: 'HMAC-SHA256',
     icon: Webhook,
-    title: 'Verified, idempotent, integer-cent commission',
-    desc: 'Shair verifies stripe-signature with constant-time HMAC, enforces 5-minute replay tolerance, deduplicates event IDs, and checks self-referral fraud.',
+    title: 'Verified, idempotent integer-cent commission',
+    desc: 'Shair verifies stripe-signature with constant-time HMAC, enforces a 5-minute replay window, deduplicates event IDs, and runs self-referral checks.',
     code: `POST /api/webhooks/stripe
 stripe-signature: t=1796298800,v1=9f4a2e...8c11
 event: invoice.paid  (evt_1Qx92... | amount_paid: 19900 cents)
 
-→ Fraud check: clean (different email, domain & IP)
-→ Math (BigInt): (19900n * 3000n + 5000n) / 10000n = 5970 cents ($59.70)
-← 200 OK  { status: "processed", commissionCents: 5970 }`,
+-> Fraud check: clean (distinct email, domain, IP)
+-> Math (BigInt): (19900n * 3000n + 5000n) / 10000n = 5970 cents ($59.70)
+<- 200 OK  { status: "processed", commissionCents: 5970 }`,
   },
   {
     id: 'clawback',
     step: '04',
-    label: 'Auto Clawback & Payout',
-    badge: 'Proportional Math',
+    label: 'Clawback and payout',
+    meta: 'Proportional math',
     icon: RefreshCcw,
-    title: 'Refunds auto-reverse commissions to the cent',
-    desc: 'When a customer refunds 50% or voids an invoice, Shair proportionally claws back pending commission with zero negative drift — then exports Wise/PayPal CSV.',
+    title: 'Refunds reverse commissions to the cent',
+    desc: 'When a customer refunds part of a charge or voids an invoice, Shair proportionally reduces pending commissions with zero rounding drift and exports payout CSVs.',
     code: `POST /api/webhooks/stripe
 event: charge.refunded  (amount_refunded: 9950 / 19900 cents = 50%)
 
-→ Proportional clawback: -2985 cents (-$29.85)
-→ Net payable to @sarah:  2985 cents ($29.85)
-→ CSV Export: Wise / PayPal / Stripe Connect ready in 1 click`,
+-> Proportional clawback: -2985 cents (-$29.85)
+-> Net payable to @sarah:  2985 cents ($29.85)
+-> CSV Export: Wise, PayPal, and Stripe Connect ready`,
   },
 ] as const;
 
@@ -121,199 +120,219 @@ export function LandingClient() {
   const step = FLOW_STEPS[activeStep];
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#121417]">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E2DC]/90 bg-[#FAF9F6]/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#111827]">
+      {/* Quiet Navigation */}
+      <header className="sticky top-0 z-30 border-b border-[#111827]/8 bg-[#F5F7FA]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <ShairMark className="h-7 w-7" />
-            <span className="text-lg font-semibold tracking-tight text-[#121417]">
-              Shair
-            </span>
-            <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-800 sm:inline-block">
-              OSS · AGPL-3.0
-            </span>
+          <Link href="/" className="flex items-center gap-2">
+            <ShairMark className="h-6 w-6 shrink-0" />
+            <span className="text-base font-medium leading-none text-[#111827]">Shair</span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-[#4B5563] md:flex">
-            <a href="#flow" className="transition hover:text-[#121417]">
-              How it Works
+          <nav className="hidden items-center gap-8 text-sm font-normal text-[#4B5565] md:flex">
+            <a
+              href="#flow"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
+              How it works
             </a>
-            <a href="#calculator" className="transition hover:text-[#121417]">
-              Savings Calculator
+            <a
+              href="#calculator"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
+              Savings
             </a>
-            <a href="#pricing" className="transition hover:text-[#121417]">
+            <a
+              href="#pricing"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
               Pricing
             </a>
-            <Link href="/join/pulseflow" className="transition hover:text-[#121417]">
-              Join Demo
+            <Link
+              href="/join/pulseflow"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
+              Join demo
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-6">
             <Link
               href="/portal"
-              className="rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-sm font-medium text-[#121417] transition hover:border-[#CFCBC2] hover:bg-[#F3F1EC]"
+              className="text-sm font-normal text-[#4B5565] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
             >
-              Partner Portal
+              Partner portal
             </Link>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#121417] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#23272F]"
+              className="inline-flex h-[34px] items-center justify-center rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40"
             >
-              Founder Dashboard
-              <ArrowRight className="h-3.5 w-3.5" />
+              Dashboard
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Editorial Hero */}
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-16 md:pt-24">
-        <div className="grid items-start gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#4B5563] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Open-source Rewardful, Tolt &amp; FirstPromoter alternative
-            </div>
+      {/* Scene Hero + Rising Ledger Preview */}
+      <section className="relative overflow-hidden bg-[#F5F7FA]">
+        {/* Full-bleed studio calibration weights scene */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[560px] lg:h-[620px]"
+          aria-hidden="true"
+        >
+          <picture>
+            <source srcSet="/images/hero-scene.webp" type="image/webp" />
+            <img
+              src="/images/hero-scene.jpg"
+              alt="Precision anodized slate and cobalt calibration weights on a pale light surface"
+              width={1376}
+              height={768}
+              fetchPriority="high"
+              className="h-full w-full object-cover object-[72%_48%]"
+            />
+          </picture>
+          {/* Soft blend into Ink Light page on left, top, right, and bottom */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, #F5F7FA 0%, #F5F7FA 36%, rgba(245, 247, 250, 0.86) 52%, rgba(245, 247, 250, 0.08) 70%, rgba(245, 247, 250, 0) 94%, #F5F7FA 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(0deg, #F5F7FA 0%, rgba(245, 247, 250, 0.9) 18%, rgba(245, 247, 250, 0) 50%)',
+            }}
+          />
+        </div>
 
-            <h1 className="mt-6 font-serif text-5xl leading-[1.04] tracking-tight text-[#121417] sm:text-6xl">
-              Stripe affiliate tracking,{' '}
-              <span className="italic text-emerald-700">without the $149/mo tax.</span>
+        {/* Upper Hero Text Block */}
+        <div className="relative z-10 mx-auto max-w-6xl px-6 pt-16 pb-12 sm:pt-24 lg:pt-24 lg:pb-16">
+          <div className="max-w-[640px] shair-enter">
+            <h1 className="text-[40px] font-medium leading-[1.04] tracking-[-0.03em] text-[#111827] sm:text-[56px] lg:text-[60px]">
+              Stripe affiliate tracking without the MRR tax
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4B5563] sm:text-lg">
-              Drop one 2&nbsp;KB first-party script onto your SaaS, connect Stripe webhooks,
-              and get exact integer-cent recurring commissions, automatic refund clawbacks,
-              self-referral fraud checks, and a partner portal — self-hosted for $0 or
-              managed Cloud Pro for $29/mo with 0% revenue cut.
+            <p className="mt-6 max-w-[34rem] text-lg font-normal leading-[28px] text-[#4B5565]">
+              First-party 2 KB attribution script, verified Stripe webhooks, exact integer-cent
+              commission math, automatic refund clawbacks, and a live partner ledger
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(5,150,105,0.3)] transition hover:bg-emerald-700"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-5 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40"
               >
-                Launch Live Founder Dashboard
-                <ArrowRight className="h-4 w-4" />
+                <span>Open founder dashboard</span>
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               </Link>
               <Link
                 href="/portal"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D8D4CC] bg-white px-5 py-3 text-sm font-semibold text-[#121417] transition hover:border-[#121417]"
+                className="inline-flex h-11 items-center justify-center rounded-[8px] border border-[#111827]/10 bg-[#ECEFF4] px-5 text-sm font-medium text-[#111827] transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#111827]/16 hover:bg-[#E2E6EE] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/30"
               >
-                Inspect Partner Portal
+                Inspect partner portal
               </Link>
-              <Link
-                href="/join/pulseflow"
-                className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-[#4B5563] underline decoration-[#D8D4CC] underline-offset-4 transition hover:text-[#121417]"
-              >
-                Public Signup Page
-              </Link>
-            </div>
-
-            <div className="mt-10 grid grid-cols-2 gap-4 border-t border-[#E5E2DC] pt-6 sm:grid-cols-4">
-              <div>
-                <div className="font-mono text-lg font-semibold tabular-nums text-[#121417]">
-                  0%
-                </div>
-                <div className="text-xs text-[#71717A]">Revenue share cut</div>
-              </div>
-              <div>
-                <div className="font-mono text-lg font-semibold tabular-nums text-[#121417]">
-                  &lt; 2.2 KB
-                </div>
-                <div className="text-xs text-[#71717A]">First-party shair.js</div>
-              </div>
-              <div>
-                <div className="font-mono text-lg font-semibold tabular-nums text-[#121417]">
-                  100%
-                </div>
-                <div className="text-xs text-[#71717A]">Integer-cent math</div>
-              </div>
-              <div>
-                <div className="font-mono text-lg font-semibold tabular-nums text-[#121417]">
-                  1 min
-                </div>
-                <div className="text-xs text-[#71717A]">Docker self-host</div>
-              </div>
             </div>
           </div>
+        </div>
 
-          {/* Right Hero Card: Live Install & Attribution Receipt */}
-          <div className="lg:col-span-5">
-            <div className="overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-[0_12px_32px_rgba(18,20,23,0.06)]">
-              <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#F3F1EC]/70 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Terminal className="h-4 w-4 text-emerald-700" />
-                  <span className="font-mono text-xs font-medium text-[#121417]">
-                    1-line install + Stripe Checkout
-                  </span>
+        {/* Rising Stripe Commission Ledger Card */}
+        <div className="relative z-10 mx-auto max-w-6xl px-6 pb-20 shair-enter-delay-1">
+          <div className="overflow-hidden rounded-[16px] border border-[#111827]/8 bg-white shadow-[0_8px_24px_rgba(17,24,39,0.06)]">
+            <div className="grid lg:grid-cols-12">
+              {/* Install & Checkout Contract */}
+              <div className="flex flex-col justify-between border-b border-[#111827]/8 bg-[#ECEFF4]/45 p-6 lg:col-span-5 lg:border-b-0 lg:border-r">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-[#6B7487]">
+                    <span>First-party install</span>
+                    <span className="font-mono">shair.js · 2.1 KB</span>
+                  </div>
+
+                  <pre className="mt-4 overflow-x-auto rounded-[8px] bg-[#111827] p-4 font-mono text-xs leading-6 text-[#E5E7EB]">
+                    <code>{`<!-- 1. Drop into <head> -->
+<script
+  src="/shair.js"
+  data-program="pulseflow"
+  async
+></script>
+
+// 2. Pass referral to Stripe Checkout
+const params = window.Shair.getCheckoutParams();`}</code>
+                  </pre>
                 </div>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                  LIVE SPEC
-                </span>
+
+                <div className="mt-4 flex items-center justify-between border-t border-[#111827]/8 pt-4 text-xs text-[#6B7487]">
+                  <span>Self-hosted $0 · Cloud Pro $29/mo</span>
+                  <a
+                    href="/shair.js"
+                    className="font-mono text-[#111827] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#1E3A8A]"
+                  >
+                    /shair.js
+                  </a>
+                </div>
               </div>
 
-              <div className="bg-[#0E1116] p-4 font-mono text-xs leading-relaxed text-[#E2E8F0]">
-                <div className="text-[#71717A]">
-                  {'<!-- 1. Drop into <head> on your marketing site -->'}
-                </div>
-                <div className="mt-1 text-emerald-300">
-                  {'<script src="/shair.js" data-program="pulseflow" async></script>'}
-                </div>
-                <div className="mt-4 text-[#71717A]">
-                  {'// 2. Pass referral into Stripe Checkout'}
-                </div>
-                <div className="mt-1 text-[#CBD5E1]">
-                  {'const { client_reference_id, metadata } ='}
-                </div>
-                <div className="text-emerald-300">
-                  {'  window.Shair.getCheckoutParams();'}
-                </div>
-              </div>
-
-              {/* Live Ledger Preview Strip */}
-              <div className="divide-y divide-[#E5E2DC] px-4 py-1 text-xs">
-                <div className="flex items-center justify-between py-3">
-                  <div>
-                    <div className="font-medium text-[#121417]">
-                      invoice.paid · <span className="font-mono text-[#4B5563]">?via=sarah</span>
-                    </div>
-                    <div className="text-[11px] text-[#71717A]">
-                      HMAC verified · idempotent · clean fraud check
-                    </div>
-                  </div>
-                  <div className="text-right font-mono tabular-nums">
-                    <div className="font-semibold text-emerald-700">+$89.70</div>
-                    <div className="text-[11px] text-[#71717A]">30% of $299.00</div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <div>
-                    <div className="font-medium text-[#121417]">
-                      charge.refunded · <span className="font-mono text-[#4B5563]">?via=elena</span>
-                    </div>
-                    <div className="text-[11px] text-[#71717A]">
-                      33.3% partial refund · proportional clawback
-                    </div>
-                  </div>
-                  <div className="text-right font-mono tabular-nums">
-                    <div className="font-semibold text-rose-600">−$30.00</div>
-                    <div className="text-[11px] text-[#71717A]">$60.00 net due</div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <div>
-                    <div className="font-medium text-[#121417]">
-                      self_referral_email · <span className="font-mono text-[#4B5563]">?via=kyle</span>
-                    </div>
-                    <div className="text-[11px] text-[#71717A]">
-                      Canonicalized +alias match auto-blocked
-                    </div>
-                  </div>
-                  <span className="rounded-md bg-rose-50 px-2 py-0.5 font-mono text-[11px] font-medium text-rose-700">
-                    BLOCKED
+              {/* Precision Integer-Cent Commission Ledger */}
+              <div className="p-6 lg:col-span-7">
+                <div className="flex items-center justify-between border-b border-[#111827]/8 pb-4">
+                  <span className="text-sm font-medium text-[#111827]">
+                    Stripe commission ledger
                   </span>
+                  <span className="font-mono text-xs text-[#6B7487]">
+                    BigInt integer cents · HMAC-SHA256
+                  </span>
+                </div>
+
+                <div className="divide-y divide-[#111827]/8">
+                  <div className="flex items-center justify-between gap-4 py-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm text-[#111827]">
+                        <span className="font-medium">invoice.paid</span>
+                        <span className="font-mono text-xs text-[#6B7487]">?via=sarah</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[#6B7487]">
+                        Signature verified · idempotent event · clean fraud check
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="text-sm font-medium text-[#16A34A]">+$89.70</div>
+                      <div className="mt-1 text-xs text-[#6B7487]">30% of $299.00</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 py-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm text-[#111827]">
+                        <span className="font-medium">charge.refunded</span>
+                        <span className="font-mono text-xs text-[#6B7487]">?via=elena</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[#6B7487]">
+                        33.3% partial refund · proportional clawback applied
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="text-sm font-medium text-[#DC2626]">−$30.00</div>
+                      <div className="mt-1 text-xs text-[#6B7487]">$60.00 net due</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 pt-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm text-[#111827]">
+                        <span className="font-medium">self_referral_email</span>
+                        <span className="font-mono text-xs text-[#6B7487]">?via=kyle</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[#6B7487]">
+                        Canonicalized +alias email match rejected before accrual
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="text-sm font-medium text-[#6B7487]">$0.00</div>
+                      <div className="mt-1 text-xs text-[#DC2626]">Blocked</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -322,29 +341,26 @@ export function LandingClient() {
       </section>
 
       {/* Interactive Tracking Flow Preview */}
-      <section id="flow" className="border-y border-[#E5E2DC] bg-white py-16">
+      <section id="flow" className="border-y border-[#111827]/8 bg-white py-20">
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                Interactive Pipeline Preview
-              </p>
-              <h2 className="mt-2 font-serif text-3xl tracking-tight text-[#121417] sm:text-4xl">
-                From <span className="font-mono text-2xl sm:text-3xl">?via=partner</span> to
-                verified payout in 4 deterministic steps.
+              <p className="text-xs font-normal text-[#6B7487]">Interactive pipeline preview</p>
+              <h2 className="mt-2 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#111827] sm:text-[32px]">
+                Four deterministic steps from click to payout
               </h2>
             </div>
             <Link
               href="/dashboard?tab=simulator"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+              className="inline-flex items-center gap-2 text-sm font-medium text-[#1E3A8A] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#172E6E]"
             >
-              Run this live in the Webhook Simulator
-              <ArrowRight className="h-4 w-4" />
+              <span>Run live in webhook simulator</span>
+              <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             </Link>
           </div>
 
           <div className="mt-8 grid gap-6 lg:grid-cols-12">
-            <div className="space-y-2.5 lg:col-span-5">
+            <div className="space-y-2 lg:col-span-5">
               {FLOW_STEPS.map((item, idx) => {
                 const Icon = item.icon;
                 const active = idx === activeStep;
@@ -353,64 +369,58 @@ export function LandingClient() {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveStep(idx)}
-                    className={`w-full rounded-xl border p-4 text-left transition ${
+                    className={`flex w-full items-center justify-between rounded-[10px] border p-4 text-left transition-[background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/30 ${
                       active
-                        ? 'border-emerald-600 bg-emerald-50/50 shadow-sm'
-                        : 'border-[#E5E2DC] bg-[#FAF9F6] hover:border-[#CFCBC2] hover:bg-white'
+                        ? 'border-[#1E3A8A]/35 bg-[#ECEFF4]'
+                        : 'border-[#111827]/8 bg-white hover:bg-[#F5F7FA]'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`flex h-7 w-7 items-center justify-center rounded-lg font-mono text-xs font-semibold ${
-                            active
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-white text-[#4B5563] border border-[#E5E2DC]'
-                          }`}
-                        >
-                          {item.step}
-                        </span>
-                        <span className="text-sm font-semibold text-[#121417]">
-                          {item.label}
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-[#4B5563] border border-[#E5E2DC]">
-                        <Icon className="h-3 w-3 text-emerald-600" />
-                        {item.badge}
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] font-mono text-xs font-medium ${
+                          active
+                            ? 'bg-[#1E3A8A] text-white'
+                            : 'border border-[#111827]/8 bg-[#F5F7FA] text-[#4B5565]'
+                        }`}
+                      >
+                        {item.step}
                       </span>
+                      <span className="text-sm font-medium text-[#111827]">{item.label}</span>
                     </div>
+                    <span className="inline-flex items-center gap-2 font-mono text-xs text-[#6B7487]">
+                      <Icon className="h-4 w-4 shrink-0 text-[#6B7487]" strokeWidth={1.5} />
+                      <span>{item.meta}</span>
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-col justify-between rounded-2xl border border-[#E5E2DC] bg-[#FAF9F6] p-6 lg:col-span-7">
+            <div className="flex flex-col justify-between rounded-[12px] border border-[#111827]/8 bg-[#F5F7FA] p-6 lg:col-span-7">
               <div>
-                <div className="flex items-center gap-2 font-mono text-xs font-medium text-emerald-700">
-                  <span>STEP {step.step}</span>
+                <div className="flex items-center gap-2 font-mono text-xs text-[#6B7487]">
+                  <span>Step {step.step}</span>
                   <span>·</span>
-                  <span>{step.badge}</span>
+                  <span>{step.meta}</span>
                 </div>
-                <h3 className="mt-2 text-xl font-semibold text-[#121417]">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#4B5563]">{step.desc}</p>
+                <h3 className="mt-2 text-lg font-medium text-[#111827]">{step.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-[#4B5565]">{step.desc}</p>
 
-                <pre className="mt-5 overflow-x-auto rounded-xl bg-[#0E1116] p-4 font-mono text-xs leading-relaxed text-emerald-200">
+                <pre className="mt-5 overflow-x-auto rounded-[8px] bg-[#111827] p-4 font-mono text-xs leading-6 text-[#E5E7EB]">
                   <code>{step.code}</code>
                 </pre>
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-[#E5E2DC] pt-4 text-xs text-[#71717A]">
-                <span>Click any step on the left to inspect exact payloads</span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveStep((prev) => (prev + 1) % FLOW_STEPS.length)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-medium text-[#121417] transition hover:border-[#121417]"
-                  >
-                    Next Step
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                </div>
+              <div className="mt-6 flex items-center justify-between border-t border-[#111827]/8 pt-4 text-xs text-[#6B7487]">
+                <span>Select any step to inspect exact HTTP and ledger payloads</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveStep((prev) => (prev + 1) % FLOW_STEPS.length)}
+                  className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#111827]/10 bg-white px-3 text-xs font-medium text-[#111827] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#ECEFF4]"
+                >
+                  <span>Next step</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#6B7487]" strokeWidth={1.5} />
+                </button>
               </div>
             </div>
           </div>
@@ -418,33 +428,27 @@ export function LandingClient() {
       </section>
 
       {/* Interactive Affiliate Revenue & Savings Calculator */}
-      <section id="calculator" className="mx-auto max-w-6xl px-6 py-20">
+      <section id="calculator" className="mx-auto max-w-6xl px-6 py-24">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Live Savings Calculator
-          </p>
-          <h2 className="mt-2 font-serif text-3xl tracking-tight text-[#121417] sm:text-4xl">
-            Stop paying a SaaS tier penalty just because your affiliates perform.
+          <p className="text-xs font-normal text-[#6B7487]">Live savings calculator</p>
+          <h2 className="mt-2 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#111827] sm:text-[32px]">
+            Stop paying a tier penalty when affiliates perform
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#4B5563]">
-            Rewardful, Tolt, and FirstPromoter bump you from $49/mo to $99–$199/mo as your
-            affiliate MRR grows. Shair charges $0 self-hosted or a flat $29/mo Cloud Pro at
-            any volume.
+          <p className="mt-3 text-sm leading-6 text-[#4B5565]">
+            Rewardful, Tolt, and FirstPromoter move you from $49/mo to $199/mo as affiliate MRR
+            grows. Shair costs $0 self-hosted or a flat $29/mo on Cloud Pro at any volume.
           </p>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
           {/* Controls */}
-          <div className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-[0_2px_10px_rgba(18,20,23,0.03)] lg:col-span-5">
+          <div className="rounded-[12px] border border-[#111827]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:col-span-5">
             <div>
               <div className="flex items-baseline justify-between">
-                <label
-                  htmlFor="mrr-slider"
-                  className="text-sm font-semibold text-[#121417]"
-                >
-                  Affiliate-Driven MRR
+                <label htmlFor="mrr-slider" className="text-sm font-medium text-[#111827]">
+                  Affiliate-driven MRR
                 </label>
-                <span className="font-mono text-2xl font-semibold tabular-nums text-emerald-700">
+                <span className="font-mono text-xl font-medium tabular-nums text-[#111827]">
                   ${affiliateMrr.toLocaleString()}/mo
                 </span>
               </div>
@@ -456,9 +460,9 @@ export function LandingClient() {
                 step={1000}
                 value={affiliateMrr}
                 onChange={(e) => setAffiliateMrr(Number(e.target.value))}
-                className="shair-slider mt-3 w-full"
+                className="shair-slider mt-4 w-full"
               />
-              <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[#71717A]">
+              <div className="mt-2 flex justify-between font-mono text-xs text-[#6B7487]">
                 <span>$2k</span>
                 <span>$15k</span>
                 <span>$30k</span>
@@ -466,15 +470,12 @@ export function LandingClient() {
               </div>
             </div>
 
-            <div className="mt-7">
+            <div className="mt-8">
               <div className="flex items-baseline justify-between">
-                <label
-                  htmlFor="rate-slider"
-                  className="text-sm font-semibold text-[#121417]"
-                >
-                  Partner Commission Rate
+                <label htmlFor="rate-slider" className="text-sm font-medium text-[#111827]">
+                  Partner commission rate
                 </label>
-                <span className="font-mono text-xl font-semibold tabular-nums text-[#121417]">
+                <span className="font-mono text-xl font-medium tabular-nums text-[#111827]">
                   {commissionRate}%
                 </span>
               </div>
@@ -486,9 +487,9 @@ export function LandingClient() {
                 step={5}
                 value={commissionRate}
                 onChange={(e) => setCommissionRate(Number(e.target.value))}
-                className="shair-slider mt-3 w-full"
+                className="shair-slider mt-4 w-full"
               />
-              <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[#71717A]">
+              <div className="mt-2 flex justify-between font-mono text-xs text-[#6B7487]">
                 <span>10%</span>
                 <span>20%</span>
                 <span>30%</span>
@@ -496,116 +497,112 @@ export function LandingClient() {
               </div>
             </div>
 
-            <div className="mt-7 rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] p-4">
-              <div className="flex items-center justify-between text-xs text-[#4B5563]">
-                <span>Monthly Partner Commissions</span>
-                <span className="font-mono font-semibold tabular-nums text-[#121417]">
+            <div className="mt-8 divide-y divide-[#111827]/8 rounded-[8px] border border-[#111827]/8 bg-[#F5F7FA] px-4">
+              <div className="flex items-center justify-between py-3 text-xs text-[#4B5565]">
+                <span>Monthly partner commissions</span>
+                <span className="font-mono font-medium tabular-nums text-[#111827]">
                   ${monthlyPartnerPayout.toLocaleString()}/mo
                 </span>
               </div>
-              <div className="mt-2 flex items-center justify-between text-xs text-[#4B5563]">
-                <span>Net Founder Revenue Kept</span>
-                <span className="font-mono font-semibold tabular-nums text-emerald-700">
+              <div className="flex items-center justify-between py-3 text-xs text-[#4B5565]">
+                <span>Net founder revenue kept</span>
+                <span className="font-mono font-medium tabular-nums text-[#111827]">
                   ${netFounderMrr.toLocaleString()}/mo
                 </span>
               </div>
-              <div className="mt-2 flex items-center justify-between border-t border-[#E5E2DC] pt-2 text-xs text-[#4B5563]">
-                <span>Shair Platform Cut</span>
-                <span className="font-mono font-semibold tabular-nums text-emerald-700">
-                  $0.00 (0%)
+              <div className="flex items-center justify-between py-3 text-xs text-[#4B5565]">
+                <span>Shair platform cut</span>
+                <span className="font-mono font-medium tabular-nums text-[#16A34A]">
+                  $0/mo (0%)
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Comparison Table */}
-          <div className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-[0_2px_10px_rgba(18,20,23,0.03)] lg:col-span-7">
+          {/* Swiss Border-Only Comparison Table */}
+          <div className="rounded-[12px] border border-[#111827]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:col-span-7">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-                <div className="text-xs font-medium text-emerald-900">
-                  Annual Savings (Self-Hosted vs Tolt)
-                </div>
-                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-emerald-700">
+              <div className="rounded-[8px] border border-[#111827]/8 bg-[#F5F7FA] p-4">
+                <div className="text-xs text-[#6B7487]">Annual savings, self-hosted vs Tolt</div>
+                <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums text-[#111827]">
                   ${annualSavingsSelfHostVsTolt.toLocaleString()}/yr
                 </div>
-                <div className="mt-1 text-xs text-emerald-900/75">
+                <div className="mt-2 text-xs text-[#4B5565]">
                   vs Rewardful: ${annualSavingsSelfHostVsRewardful.toLocaleString()}/yr saved
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] p-4">
-                <div className="text-xs font-medium text-[#4B5563]">
-                  Annual Savings (Cloud Pro $29/mo vs Tolt)
-                </div>
-                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[#121417]">
+              <div className="rounded-[8px] border border-[#111827]/8 bg-[#F5F7FA] p-4">
+                <div className="text-xs text-[#6B7487]">Annual savings, Cloud Pro vs Tolt</div>
+                <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums text-[#111827]">
                   ${annualSavingsCloudVsTolt.toLocaleString()}/yr
                 </div>
-                <div className="mt-1 text-xs text-[#71717A]">
-                  Flat $29/mo — never tier-gated by your MRR
+                <div className="mt-2 text-xs text-[#4B5565]">
+                  Flat $29/mo with no MRR tier caps
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 overflow-hidden rounded-xl border border-[#E5E2DC]">
+            <div className="mt-6 overflow-x-auto border-t border-[#111827]/8">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#E5E2DC] bg-[#FAF9F6] text-xs font-semibold text-[#4B5563]">
+                <thead className="border-b border-[#111827]/8 text-xs font-normal text-[#6B7487]">
                   <tr>
-                    <th className="px-4 py-2.5">Platform</th>
-                    <th className="px-4 py-2.5 text-right">Monthly Cost</th>
-                    <th className="px-4 py-2.5 text-right">Annual Cost</th>
-                    <th className="px-4 py-2.5 text-right">Self-Hostable</th>
+                    <th className="py-3 pr-4 font-normal">Platform</th>
+                    <th className="px-4 py-3 text-right font-normal">Monthly</th>
+                    <th className="px-4 py-3 text-right font-normal">Annual</th>
+                    <th className="py-3 pl-4 text-right font-normal">Self-hostable</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E2DC] font-mono text-xs tabular-nums">
-                  <tr className="bg-emerald-50/40">
-                    <td className="px-4 py-3 font-sans font-semibold text-emerald-900">
-                      Shair Community (AGPL-3.0)
+                <tbody className="divide-y divide-[#111827]/8 font-mono text-xs tabular-nums">
+                  <tr className="bg-[#ECEFF4]/50">
+                    <td className="py-3 pr-4 font-sans text-sm font-medium text-[#111827]">
+                      Shair Community
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-700">$0</td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-700">$0</td>
-                    <td className="px-4 py-3 text-right font-sans font-medium text-emerald-700">
+                    <td className="px-4 py-3 text-right font-medium text-[#111827]">$0</td>
+                    <td className="px-4 py-3 text-right font-medium text-[#111827]">$0</td>
+                    <td className="py-3 pl-4 text-right font-sans text-xs text-[#111827]">
                       Yes (Docker)
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-sans font-semibold text-[#121417]">
+                    <td className="py-3 pr-4 font-sans text-sm font-medium text-[#111827]">
                       Shair Cloud Pro
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-[#121417]">
+                    <td className="px-4 py-3 text-right font-medium text-[#111827]">
                       ${shairCloudMonthly}
                     </td>
-                    <td className="px-4 py-3 text-right text-[#121417]">
+                    <td className="px-4 py-3 text-right text-[#111827]">
                       ${(shairCloudMonthly * 12).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right font-sans text-[#4B5563]">
+                    <td className="py-3 pl-4 text-right font-sans text-xs text-[#4B5565]">
                       Managed / EE
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-sans text-[#4B5563]">Rewardful</td>
-                    <td className="px-4 py-3 text-right text-[#4B5563]">${rewardfulMonthly}</td>
-                    <td className="px-4 py-3 text-right text-[#4B5563]">
+                    <td className="py-3 pr-4 font-sans text-sm text-[#4B5565]">Rewardful</td>
+                    <td className="px-4 py-3 text-right text-[#4B5565]">${rewardfulMonthly}</td>
+                    <td className="px-4 py-3 text-right text-[#4B5565]">
                       ${(rewardfulMonthly * 12).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right font-sans text-[#71717A]">No</td>
+                    <td className="py-3 pl-4 text-right font-sans text-xs text-[#6B7487]">No</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-sans text-[#4B5563]">Tolt</td>
-                    <td className="px-4 py-3 text-right text-[#4B5563]">${toltMonthly}</td>
-                    <td className="px-4 py-3 text-right text-[#4B5563]">
+                    <td className="py-3 pr-4 font-sans text-sm text-[#4B5565]">Tolt</td>
+                    <td className="px-4 py-3 text-right text-[#4B5565]">${toltMonthly}</td>
+                    <td className="px-4 py-3 text-right text-[#4B5565]">
                       ${(toltMonthly * 12).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right font-sans text-[#71717A]">No</td>
+                    <td className="py-3 pl-4 text-right font-sans text-xs text-[#6B7487]">No</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-sans text-[#4B5563]">FirstPromoter</td>
-                    <td className="px-4 py-3 text-right text-[#4B5563]">
+                    <td className="py-3 pr-4 font-sans text-sm text-[#4B5565]">FirstPromoter</td>
+                    <td className="px-4 py-3 text-right text-[#4B5565]">
                       ${firstPromoterMonthly}
                     </td>
-                    <td className="px-4 py-3 text-right text-[#4B5563]">
+                    <td className="px-4 py-3 text-right text-[#4B5565]">
                       ${(firstPromoterMonthly * 12).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right font-sans text-[#71717A]">No</td>
+                    <td className="py-3 pl-4 text-right font-sans text-xs text-[#6B7487]">No</td>
                   </tr>
                 </tbody>
               </table>
@@ -614,43 +611,43 @@ export function LandingClient() {
         </div>
       </section>
 
-      {/* Feature Proof Grid */}
-      <section className="border-t border-[#E5E2DC] bg-white py-16">
+      {/* Core Guarantees */}
+      <section className="border-t border-[#111827]/8 bg-white py-20">
         <div className="mx-auto max-w-6xl px-6">
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 icon: CreditCard,
-                title: 'Integer-Cent Precision',
-                desc: 'BigInt half-up rounding in cents with proportional refund clawbacks — zero floating-point drift across partial refunds.',
+                title: 'Integer-cent precision',
+                desc: 'BigInt half-up rounding in cents with proportional refund clawbacks and zero floating-point drift.',
               },
               {
                 icon: Lock,
-                title: 'HMAC & Replay Defense',
-                desc: 'Constant-time stripe-signature verification, 5-minute timestamp window, and atomic DB primary-key event deduplication.',
+                title: 'HMAC and replay defense',
+                desc: 'Constant-time stripe-signature verification, 5-minute timestamp tolerance, and atomic event deduplication.',
               },
               {
                 icon: ShieldAlert,
-                title: 'Built-In Anti-Fraud',
-                desc: 'Automatically blocks +alias self-referrals, flags same-company corporate domains, and catches IP click spikes.',
+                title: 'Built-in anti-fraud',
+                desc: 'Blocks +alias self-referrals, flags same-company corporate domains, and catches IP click velocity spikes.',
               },
               {
                 icon: Download,
-                title: '1-Click Payout CSV',
-                desc: 'Mark affiliate payout batches paid atomically and export formula-safe CSVs formatted for Wise, PayPal, and Stripe Connect.',
+                title: 'One-click payout CSV',
+                desc: 'Settle affiliate payout batches atomically and export formula-safe CSVs for Wise, PayPal, and Stripe Connect.',
               },
             ].map((f) => {
               const Icon = f.icon;
               return (
                 <div
                   key={f.title}
-                  className="rounded-2xl border border-[#E5E2DC] bg-[#FAF9F6] p-5"
+                  className="rounded-[12px] border border-[#111827]/8 bg-[#F5F7FA] p-5"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E2DC] bg-white text-emerald-700">
-                    <Icon className="h-4 w-4" />
+                  <div className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#111827]/8 bg-white">
+                    <Icon className="h-4 w-4 text-[#4B5565]" strokeWidth={1.5} />
                   </div>
-                  <h3 className="mt-4 text-sm font-semibold text-[#121417]">{f.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#4B5563]">{f.desc}</p>
+                  <h3 className="mt-4 text-sm font-medium text-[#111827]">{f.title}</h3>
+                  <p className="mt-2 text-xs leading-5 text-[#4B5565]">{f.desc}</p>
                 </div>
               );
             })}
@@ -658,50 +655,47 @@ export function LandingClient() {
         </div>
       </section>
 
-      {/* Open-Core Cloud Pricing */}
-      <section id="pricing" className="mx-auto max-w-6xl px-6 py-20">
-        <div className="text-center">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Open-Core Pricing
-          </p>
-          <h2 className="mt-2 font-serif text-3xl tracking-tight text-[#121417] sm:text-4xl">
-            Free forever to self-host. Flat $29/mo if you want us to run it.
+      {/* Open-Core Pricing */}
+      <section id="pricing" className="mx-auto max-w-6xl px-6 py-24">
+        <div className="max-w-2xl">
+          <p className="text-xs font-normal text-[#6B7487]">Open-core pricing</p>
+          <h2 className="mt-2 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#111827] sm:text-[32px]">
+            Self-host for $0 or run managed for $29/mo
           </h2>
         </div>
 
-        <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
           {/* Community */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[#E5E2DC] bg-white p-7">
+          <div className="flex flex-col justify-between rounded-[12px] border border-[#111827]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-8">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-[#121417]">
-                  Self-Hosted Community
-                </span>
-                <span className="rounded-full bg-[#F3F1EC] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#4B5563]">
-                  AGPL-3.0
-                </span>
+                <span className="text-sm font-medium text-[#111827]">Self-hosted community</span>
+                <span className="font-mono text-xs text-[#6B7487]">AGPL-3.0</span>
               </div>
-              <div className="mt-4 flex items-baseline gap-1.5">
-                <span className="font-mono text-4xl font-semibold tabular-nums text-[#121417]">
+              <div className="mt-4 flex items-baseline gap-2">
+                <span className="font-mono text-[32px] font-medium leading-none tabular-nums text-[#111827]">
                   $0
                 </span>
-                <span className="text-sm text-[#71717A]">/ month · 0% revenue cut</span>
+                <span className="text-xs text-[#6B7487]">per month · 0% revenue cut</span>
               </div>
-              <p className="mt-2 text-xs text-[#4B5563]">
-                Deploy with SQLite or PostgreSQL via Docker Compose in under 60 seconds.
+              <p className="mt-3 text-xs leading-5 text-[#4B5565]">
+                Deploy with SQLite or PostgreSQL via Docker Compose in under a minute.
               </p>
 
-              <ul className="mt-6 space-y-2.5 text-sm text-[#4B5563]">
+              <ul className="mt-6 space-y-3 text-sm text-[#4B5565]">
                 {[
-                  'Unlimited programs, affiliates, clicks & conversions',
+                  'Unlimited programs, affiliates, clicks, and conversions',
                   '2 KB first-party /shair.js attribution script',
-                  'Stripe HMAC webhooks + proportional refund clawbacks',
-                  'Self-referral, corporate domain & IP spike anti-fraud',
-                  'Partner portal (/portal) + public signup (/join)',
-                  '1-click Wise / PayPal / Stripe CSV payout export',
+                  'Stripe HMAC webhooks and proportional refund clawbacks',
+                  'Self-referral, corporate domain, and IP spike anti-fraud',
+                  'Partner portal (/portal) and public signup (/join)',
+                  'Wise, PayPal, and Stripe CSV payout export',
                 ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <li key={line} className="flex items-start gap-2">
+                    <Check
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7487]"
+                      strokeWidth={1.5}
+                    />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -710,44 +704,45 @@ export function LandingClient() {
 
             <Link
               href="/dashboard"
-              className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#121417] bg-white px-4 py-2.5 text-sm font-semibold text-[#121417] transition hover:bg-[#121417] hover:text-white"
+              className="mt-8 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] border border-[#111827]/12 bg-[#ECEFF4] px-4 text-sm font-medium text-[#111827] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#E2E6EE] active:scale-[0.98]"
             >
-              <Code2 className="h-4 w-4" />
-              Try Local Workspace Now
+              <Code2 className="h-4 w-4 shrink-0 text-[#4B5565]" strokeWidth={1.5} />
+              <span>Open local workspace</span>
             </Link>
           </div>
 
           {/* Cloud Pro */}
-          <div className="flex flex-col justify-between rounded-2xl border-2 border-emerald-600 bg-white p-7 shadow-[0_12px_32px_rgba(5,150,105,0.10)]">
+          <div className="flex flex-col justify-between rounded-[12px] border border-[#1E3A8A]/25 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-8">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-[#121417]">Shair Cloud Pro</span>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-800">
-                  0% REV CUT
-                </span>
+                <span className="text-sm font-medium text-[#111827]">Shair Cloud Pro</span>
+                <span className="font-mono text-xs text-[#1E3A8A]">0% revenue cut</span>
               </div>
-              <div className="mt-4 flex items-baseline gap-1.5">
-                <span className="font-mono text-4xl font-semibold tabular-nums text-[#121417]">
+              <div className="mt-4 flex items-baseline gap-2">
+                <span className="font-mono text-[32px] font-medium leading-none tabular-nums text-[#111827]">
                   $29
                 </span>
-                <span className="text-sm text-[#71717A]">/ month flat · any MRR volume</span>
+                <span className="text-xs text-[#6B7487]">per month flat · any MRR volume</span>
               </div>
-              <p className="mt-2 text-xs text-[#4B5563]">
-                Managed Postgres hosting + commercial <code className="font-mono">ee/</code>{' '}
+              <p className="mt-3 text-xs leading-5 text-[#4B5565]">
+                Managed PostgreSQL hosting plus commercial <code className="font-mono">ee/</code>{' '}
                 modules for scaling SaaS teams.
               </p>
 
-              <ul className="mt-6 space-y-2.5 text-sm text-[#4B5563]">
+              <ul className="mt-6 space-y-3 text-sm text-[#4B5565]">
                 {[
-                  'Everything in Self-Hosted Community',
-                  'Remove "Powered by Shair" badge (white-label portal)',
+                  'Everything in Self-hosted community',
+                  'White-label partner portal without Shair footer',
                   'Custom partner domain (partners.yourapp.com)',
-                  'Automated Stripe Connect & Wise 1-click payouts',
-                  'Multi-program team roles (Owner, Finance, Manager)',
-                  'Managed backups, SOC2-ready audit trail & priority support',
+                  'Automated Stripe Connect and Wise payouts',
+                  'Multi-program team roles for Owner and Finance',
+                  'Managed backups, audit log, and priority support',
                 ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <li key={line} className="flex items-start gap-2">
+                    <Check
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A8A]"
+                      strokeWidth={1.5}
+                    />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -756,34 +751,46 @@ export function LandingClient() {
 
             <Link
               href="/dashboard?tab=install"
-              className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              className="mt-8 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
             >
-              Inspect Pro &amp; Self-Host Setup
-              <ArrowRight className="h-4 w-4" />
+              <span>Inspect Pro and self-host setup</span>
+              <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             </Link>
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#E5E2DC] bg-white py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-xs text-[#71717A] sm:flex-row">
+      <footer className="border-t border-[#111827]/8 bg-white py-10">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-xs text-[#6B7487] sm:flex-row">
           <div className="flex items-center gap-2">
-            <ShairMark className="h-5 w-5" />
-            <span className="font-medium text-[#121417]">Shair</span>
-            <span>· Open-source Stripe affiliate engine (AGPL-3.0)</span>
+            <ShairMark className="h-4 w-4 shrink-0" />
+            <span className="font-medium text-[#111827]">Shair</span>
+            <span>· Open-source Stripe affiliate engine · AGPL-3.0</span>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link href="/dashboard" className="hover:text-[#121417]">
-              Founder Dashboard
+          <div className="flex flex-wrap items-center gap-6">
+            <Link
+              href="/dashboard"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
+              Founder dashboard
             </Link>
-            <Link href="/portal" className="hover:text-[#121417]">
-              Partner Portal
+            <Link
+              href="/portal"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
+              Partner portal
             </Link>
-            <Link href="/join/pulseflow" className="hover:text-[#121417]">
-              Join Program
+            <Link
+              href="/join/pulseflow"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
+              Join program
             </Link>
-            <a href="/shair.js" className="font-mono hover:text-[#121417]">
+            <a
+              href="/shair.js"
+              className="font-mono transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#111827]"
+            >
               /shair.js
             </a>
           </div>

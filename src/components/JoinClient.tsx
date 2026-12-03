@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react';
+import { ArrowRight, Check, Copy } from 'lucide-react';
 import { formatBps, formatCurrencyCents } from '@/lib/format';
 import { PoweredByBadge, ShairMark } from './PoweredByBadge';
 
@@ -74,7 +74,7 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || 'Could not complete signup.');
+        setError(json.error || 'Could not complete signup');
         return;
       }
       setCreated(json.affiliate);
@@ -95,19 +95,19 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
 
   if (notFound) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF9F6] px-6">
-        <div className="max-w-md rounded-2xl border border-[#E5E2DC] bg-white p-8 text-center">
-          <h1 className="font-serif text-3xl text-[#121417]">Program not found</h1>
-          <p className="mt-2 text-sm text-[#4B5563]">
-            The affiliate program <code className="font-mono">{programSlug}</code> is either
-            paused or does not exist.
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAFA] px-6 text-[#171717]">
+        <div className="w-full max-w-md rounded-[12px] border border-[#171717]/8 bg-white p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <h1 className="text-2xl font-medium text-[#171717]">Program not found</h1>
+          <p className="mt-2 text-sm leading-6 text-[#525252]">
+            The affiliate program <code className="font-mono text-xs">{programSlug}</code> is paused
+            or does not exist.
           </p>
           <Link
             href="/join/pulseflow"
-            className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            className="mt-6 inline-flex h-10 items-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-xs font-medium text-white transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E]"
           >
-            View PulseFlow Demo Program
-            <ArrowRight className="h-3.5 w-3.5" />
+            <span>View PulseFlow demo program</span>
+            <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
           </Link>
         </div>
       </div>
@@ -116,8 +116,8 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
 
   if (!program) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-sm text-[#71717A]">
-        Loading affiliate program…
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-sm text-[#737373]">
+        Loading affiliate program
       </div>
     );
   }
@@ -133,162 +133,160 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
     'yourname';
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] px-6 py-12 text-[#121417]">
+    <div className="min-h-screen bg-[#FAFAFA] px-6 py-12 text-[#171717]">
       <div className="mx-auto max-w-xl">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <ShairMark className="h-6 w-6" />
-            <span className="text-sm font-semibold text-[#121417]">Shair</span>
+            <ShairMark className="h-6 w-6 shrink-0" />
+            <span className="text-base font-medium leading-none text-[#171717]">Shair</span>
           </Link>
-          <Link href="/portal" className="text-xs font-medium text-[#4B5563] hover:text-[#121417]">
-            Already a partner? Sign in →
+          <Link
+            href="/portal"
+            className="text-xs font-normal text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#171717]"
+          >
+            Already a partner? Sign in
           </Link>
         </div>
 
-        <div className="mt-6 rounded-2xl border border-[#E5E2DC] bg-white p-8 shadow-[0_12px_32px_rgba(18,20,23,0.05)]">
-          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800">
-            AFFILIATE PARTNER PROGRAM
-          </span>
+        <div className="mt-6 rounded-[12px] border border-[#171717]/8 bg-white p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <p className="text-xs text-[#737373]">Affiliate partner program</p>
 
-          <h1 className="mt-4 font-serif text-4xl tracking-tight text-[#121417]">
+          <h1 className="mt-2 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717]">
             {program.name}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#4B5563]">
-            Earn <strong className="text-[#121417]">{commissionDisplay}</strong>
+          <p className="mt-2 text-sm leading-6 text-[#525252]">
+            Earn <span className="font-medium text-[#171717]">{commissionDisplay}</span>
             {program.recurring_months
               ? ` for ${program.recurring_months} months`
               : program.commission_type === 'percentage'
                 ? ' for lifetime'
                 : ''}{' '}
-            on every paying customer you refer to{' '}
-            <span className="font-mono text-xs text-[#121417]">{program.product_url}</span>.
+            on every paying customer referred to{' '}
+            <span className="font-mono text-xs text-[#171717]">{program.product_url}</span>.
           </p>
 
-          <div className="mt-5 grid grid-cols-3 gap-3 rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-center text-xs">
+          <div className="mt-6 grid grid-cols-3 gap-4 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] p-4 text-xs">
             <div>
-              <div className="font-mono text-base font-semibold text-emerald-700">
+              <div className="text-[#737373]">Commission</div>
+              <div className="mt-1 font-mono text-base font-medium tabular-nums text-[#171717]">
                 {program.commission_type === 'percentage'
                   ? formatBps(program.commission_bps)
                   : formatCurrencyCents(program.fixed_commission_cents)}
               </div>
-              <div className="text-[11px] text-[#71717A]">Commission</div>
             </div>
             <div>
-              <div className="font-mono text-base font-semibold text-[#121417]">
+              <div className="text-[#737373]">Cookie window</div>
+              <div className="mt-1 font-mono text-base font-medium tabular-nums text-[#171717]">
                 {program.cookie_window_days}d
               </div>
-              <div className="text-[11px] text-[#71717A]">Cookie Window</div>
             </div>
             <div>
-              <div className="font-mono text-base font-semibold text-[#121417]">
+              <div className="text-[#737373]">Min payout</div>
+              <div className="mt-1 font-mono text-base font-medium tabular-nums text-[#171717]">
                 {formatCurrencyCents(program.min_payout_cents)}
               </div>
-              <div className="text-[11px] text-[#71717A]">Min Payout</div>
             </div>
           </div>
 
           {created ? (
             <div className="mt-6 space-y-4">
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-                <div className="text-xs leading-relaxed text-emerald-950">
-                  <div className="font-semibold">
-                    Welcome aboard, {created.name}!{' '}
-                    {created.status === 'active'
-                      ? 'Your referral link is live immediately.'
-                      : 'Your application is pending founder approval.'}
-                  </div>
-                  <div className="mt-1 text-emerald-800">
-                    Save your portal access key below to sign in anytime.
-                  </div>
+              <div className="rounded-[8px] border border-[#171717]/10 bg-[#F4F4F5] p-4 text-xs leading-5 text-[#171717]">
+                <div className="font-medium">
+                  Partner account created for {created.name} ·{' '}
+                  {created.status === 'active'
+                    ? 'Referral link active'
+                    : 'Pending founder approval'}
+                </div>
+                <div className="mt-1 text-[#525252]">
+                  Save your portal access key below to sign in anytime.
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#71717A]">
-                  Your Unique Referral Link
-                </div>
-                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] px-3.5 py-2.5">
-                  <span className="truncate font-mono text-xs font-semibold text-[#121417]">
+                <div className="text-xs text-[#737373]">Your referral link</div>
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] px-3 py-2.5">
+                  <span className="truncate font-mono text-xs font-medium text-[#171717]">
                     {created.referral_url}
                   </span>
                   <button
                     type="button"
                     onClick={() => copyUrl(created.referral_url)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[6px] bg-[#1E3A8A] px-3 text-xs font-medium text-white transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E]"
                   >
-                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? 'Copied' : 'Copy'}
+                    {copied ? (
+                      <Check className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    ) : (
+                      <Copy className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    )}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#71717A]">
-                  Portal Access Key
-                </div>
-                <div className="mt-1 rounded-xl border border-[#E5E2DC] bg-[#0E1116] px-3.5 py-2.5 font-mono text-xs text-emerald-300">
+                <div className="text-xs text-[#737373]">Portal access key</div>
+                <div className="mt-2 rounded-[8px] bg-[#171717] px-3 py-2.5 font-mono text-xs text-[#E5E5E5]">
                   {created.portal_access_key}
                 </div>
               </div>
 
               <Link
                 href={`/portal/${created.code}`}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#121417] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#23272F]"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
               >
-                Open My Partner Dashboard
-                <ArrowRight className="h-4 w-4" />
+                <span>Open partner dashboard</span>
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-6 space-y-4 text-xs">
-              <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="font-semibold text-[#4B5563]">Full Name / Brand</label>
+                  <label className="font-medium text-[#525252]">Full name or brand</label>
                   <input
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Alex Kim"
-                    className="mt-1 w-full rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
+                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-[#4B5563]">Email Address</label>
+                  <label className="font-medium text-[#525252]">Email address</label>
                   <input
                     required
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="alex@creator.dev"
-                    className="mt-1 w-full rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
+                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-semibold text-[#4B5563]">
-                  Custom Handle (<span className="font-mono">?via=</span>)
+                <label className="font-medium text-[#525252]">
+                  Custom handle (<span className="font-mono">?via=</span>)
                 </label>
                 <input
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="alexkim"
-                  className="mt-1 w-full rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-3.5 py-2.5 font-mono text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
+                  className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
                 />
-                <div className="mt-1 font-mono text-[11px] text-[#71717A]">
+                <div className="mt-2 font-mono text-xs text-[#737373]">
                   Preview: {program.product_url.replace(/\/+$/, '')}/?via=
-                  <span className="font-semibold text-emerald-700">{previewSlug}</span>
+                  <span className="font-medium text-[#171717]">{previewSlug}</span>
                 </div>
               </div>
 
-              <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="font-semibold text-[#4B5563]">Payout Method</label>
+                  <label className="font-medium text-[#525252]">Payout method</label>
                   <select
                     value={payoutMethod}
                     onChange={(e) => setPayoutMethod(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
+                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
                   >
                     <option value="wise">Wise (USD / EUR / GBP)</option>
                     <option value="paypal">PayPal</option>
@@ -296,18 +294,18 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold text-[#4B5563]">Payout Email / Account</label>
+                  <label className="font-medium text-[#525252]">Payout email or account</label>
                   <input
                     value={payoutDetails}
                     onChange={(e) => setPayoutDetails(e.target.value)}
                     placeholder="Defaults to your email"
-                    className="mt-1 w-full rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
+                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
                   />
                 </div>
               </div>
 
               {error && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                <div className="rounded-[8px] border border-[#DC2626]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#DC2626]">
                   {error}
                 </div>
               )}
@@ -315,14 +313,16 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98] disabled:opacity-60"
               >
-                {submitting
-                  ? 'Creating your partner link…'
-                  : program.auto_approve_affiliates === 1
-                    ? 'Join & Get My Referral Link'
-                    : 'Apply to Join Program'}
-                <ArrowRight className="h-4 w-4" />
+                <span>
+                  {submitting
+                    ? 'Creating partner link'
+                    : program.auto_approve_affiliates === 1
+                      ? 'Join and get referral link'
+                      : 'Apply to join program'}
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               </button>
             </form>
           )}

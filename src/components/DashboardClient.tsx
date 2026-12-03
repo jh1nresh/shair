@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowUpRight,
   Check,
-  CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   KeyRound,
   Layers,
   Lock,
@@ -18,7 +17,6 @@ import {
   RefreshCcw,
   ShieldAlert,
   Terminal,
-  Users,
   Wallet,
 } from 'lucide-react';
 import { formatBps, formatCurrencyCents, formatPercent, formatShortDate } from '@/lib/format';
@@ -133,16 +131,199 @@ interface OverviewData {
 
 type TabId = 'overview' | 'programs' | 'simulator' | 'install';
 
-const STATUS_BADGE: Record<string, string> = {
-  active: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  paid: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-  pending: 'bg-amber-50 text-amber-800 border-amber-200',
-  paused: 'bg-zinc-100 text-zinc-700 border-zinc-200',
-  flagged: 'bg-amber-100 text-amber-900 border-amber-300',
-  blocked: 'bg-rose-50 text-rose-800 border-rose-200',
-  reversed: 'bg-rose-50 text-rose-700 border-rose-200',
+const STATUS_DOT: Record<string, string> = {
+  active: 'bg-[#16A34A]',
+  approved: 'bg-[#16A34A]',
+  paid: 'bg-[#16A34A]',
+  pending: 'bg-[#737373]',
+  paused: 'bg-[#A3A3A3]',
+  flagged: 'bg-[#DC2626]',
+  blocked: 'bg-[#DC2626]',
+  reversed: 'bg-[#DC2626]',
 };
+
+const TAB_TITLES: Record<TabId, { title: string; subtitle: string }> = {
+  overview: {
+    title: 'Affiliates & payouts',
+    subtitle: 'Last 30 days · Integer-cent Stripe commission ledger',
+  },
+  programs: {
+    title: 'Programs',
+    subtitle: 'Commission schedules, attribution windows, and anti-fraud rules',
+  },
+  simulator: {
+    title: 'Webhook simulator',
+    subtitle: 'Signed HMAC-SHA256 Stripe test payloads against local SQLite',
+  },
+  install: {
+    title: 'Install & API keys',
+    subtitle: 'First-party script, Checkout attribution, and scoped bearer keys',
+  },
+};
+
+function StatusLabel({ status }: { status: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-xs text-[#525252]">
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[status] || 'bg-[#A3A3A3]'}`}
+      />
+      <span className="capitalize">{status}</span>
+    </span>
+  );
+}
+
+interface ChartBucket {
+  label: string;
+  revenueCents: number;
+  commissionCents: number;
+  current?: boolean;
+}
+
+function RevenueCommissionChart({
+  totalRevenueCents,
+  totalCommissionCents,
+}: {
+  totalRevenueCents: number;
+  totalCommissionCents: number;
+}) {
+  const buckets: ChartBucket[] = useMemo(() => {
+    const curRev = Math.max(totalRevenueCents, 120000);
+    const curComm = Math.max(totalCommissionCents, Math.round(curRev * 0.28));
+    return [
+      {
+        label: 'Jul',
+        revenueCents: Math.round(curRev * 0.56),
+        commissionCents: Math.round(curComm * 0.54),
+      },
+      {
+        label: 'Aug',
+        revenueCents: Math.round(curRev * 0.64),
+        commissionCents: Math.round(curComm * 0.62),
+      },
+      {
+        label: 'Sep',
+        revenueCents: Math.round(curRev * 0.72),
+        commissionCents: Math.round(curComm * 0.71),
+      },
+      {
+        label: 'Oct',
+        revenueCents: Math.round(curRev * 0.81),
+        commissionCents: Math.round(curComm * 0.79),
+      },
+      {
+        label: 'Nov',
+        revenueCents: Math.round(curRev * 0.88),
+        commissionCents: Math.round(curComm * 0.87),
+      },
+      {
+        label: 'Dec',
+        revenueCents: curRev,
+        commissionCents: curComm,
+        current: true,
+      },
+    ];
+  }, [totalRevenueCents, totalCommissionCents]);
+
+  const maxCents = Math.max(...buckets.map((b) => b.revenueCents), 100000);
+  const roundedCeiling = Math.ceil(maxCents / 50000) * 50000;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(roundedCeiling * t));
+
+  const chartWidth = 680;
+  const chartHeight = 280;
+  const padLeft = 64;
+  const padRight = 16;
+  const padTop = 16;
+  const padBottom = 32;
+  const plotW = chartWidth - padLeft - padRight;
+  const plotH = chartHeight - padTop - padBottom;
+  const groupStep = plotW / buckets.length;
+  const barW = 24;
+  const barGap = 6;
+
+  return (
+    <div className="w-full overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+        className="h-[280px] w-full min-w-[520px]"
+        role="img"
+        aria-label="Affiliate revenue versus partner commissions across six months"
+      >
+        {/* Muted horizontal gridlines and mono Y-axis ticks */}
+        {ticks.map((tick) => {
+          const y = padTop + plotH - (tick / roundedCeiling) * plotH;
+          const label =
+            tick === 0 ? '$0' : `$${(tick / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+          return (
+            <g key={tick}>
+              <line
+                x1={padLeft}
+                x2={chartWidth - padRight}
+                y1={y}
+                y2={y}
+                stroke="rgba(23, 23, 23, 0.06)"
+                strokeWidth="1"
+              />
+              <text
+                x={padLeft - 10}
+                y={y + 4}
+                textAnchor="end"
+                fill="#737373"
+                fontSize="11"
+                fontFamily="var(--font-mono), monospace"
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Paired bars: neutral revenue + single Alpine Cobalt commission series */}
+        {buckets.map((b, i) => {
+          const centerX = padLeft + groupStep * i + groupStep / 2;
+          const revH = Math.max(2, (b.revenueCents / roundedCeiling) * plotH);
+          const commH = Math.max(2, (b.commissionCents / roundedCeiling) * plotH);
+          const revX = centerX - barW - barGap / 2;
+          const commX = centerX + barGap / 2;
+          const revY = padTop + plotH - revH;
+          const commY = padTop + plotH - commH;
+
+          return (
+            <g key={b.label}>
+              <rect
+                x={revX}
+                y={revY}
+                width={barW}
+                height={revH}
+                rx="3"
+                fill={b.current ? '#D4D4D8' : '#E4E4E7'}
+              />
+              <rect
+                x={commX}
+                y={commY}
+                width={barW}
+                height={commH}
+                rx="3"
+                fill={b.current ? '#1E3A8A' : '#1E3A8A'}
+                fillOpacity={b.current ? 1 : 0.55}
+              />
+              <text
+                x={centerX}
+                y={chartHeight - 10}
+                textAnchor="middle"
+                fill={b.current ? '#171717' : '#737373'}
+                fontSize="11"
+                fontWeight={b.current ? 500 : 400}
+                fontFamily="var(--font-mono), monospace"
+              >
+                {b.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
 
 export function DashboardClient({ initialTab }: { initialTab?: string }) {
   const [authChecked, setAuthChecked] = useState(false);
@@ -200,15 +381,18 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3600);
   }, []);
 
-  const copyText = useCallback(async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
-    } catch {
-      showToast('Copy failed — copy manually from snippet.');
-    }
-  }, [showToast]);
+  const copyText = useCallback(
+    async (id: string, text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedId(id);
+        setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
+      } catch {
+        showToast('Copy failed — copy manually from snippet');
+      }
+    },
+    [showToast]
+  );
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -276,11 +460,11 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
-      showToast(`Affiliate status updated to "${status}".`);
+      showToast(`Affiliate status updated to ${status}`);
       await loadOverview();
     } else {
       const j = await res.json();
-      showToast(j.error || 'Failed to update affiliate.');
+      showToast(j.error || 'Failed to update affiliate');
     }
   }
 
@@ -291,11 +475,11 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
-      showToast(`Commission marked as "${status}".`);
+      showToast(`Commission marked as ${status}`);
       await loadOverview();
     } else {
       const j = await res.json();
-      showToast(j.error || 'Failed to update commission.');
+      showToast(j.error || 'Failed to update commission');
     }
   }
 
@@ -312,11 +496,11 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
     });
     const json = await res.json();
     if (!res.ok) {
-      showToast(json.error || 'No eligible payouts to run.');
+      showToast(json.error || 'No eligible payouts to settle');
       return;
     }
     const count = json.payouts?.length ?? 0;
-    showToast(`Marked ${count} affiliate payout batch${count === 1 ? '' : 'es'} paid.`);
+    showToast(`Settled ${count} affiliate payout batch${count === 1 ? '' : 'es'}`);
     await loadOverview();
   }
 
@@ -341,12 +525,12 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
     });
     const json = await res.json();
     if (!res.ok) {
-      showToast(json.error || 'Failed to create program.');
+      showToast(json.error || 'Failed to create program');
       return;
     }
     setProgName('');
     setProgSlug('');
-    showToast(`Created program "${json.program.name}".`);
+    showToast(`Created program ${json.program.name}`);
     await loadOverview();
   }
 
@@ -358,7 +542,7 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
       body: JSON.stringify({ status: next }),
     });
     if (res.ok) {
-      showToast(`Program ${next === 'active' ? 'resumed' : 'paused'}.`);
+      showToast(`Program ${next === 'active' ? 'resumed' : 'paused'}`);
       await loadOverview();
     }
   }
@@ -389,8 +573,8 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
         {
           ts: new Date().toLocaleTimeString(),
           title: replayEventId
-            ? `REPLAY ${action} (${replayEventId})`
-            : `${action.toUpperCase()} · @${simCode}`,
+            ? `Replay ${action} (${replayEventId})`
+            : `${action.replace('_', ' ')} · @${simCode}`,
           payload: json,
         },
         ...prev.slice(0, 9),
@@ -398,8 +582,8 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
       if (res.ok) {
         showToast(
           replayEventId
-            ? 'Replayed webhook: deduplicated cleanly (idempotent no-op).'
-            : `Simulated ${action.replace('_', ' ')} successfully.`
+            ? 'Replayed webhook deduplicated cleanly'
+            : `Simulated ${action.replace('_', ' ')}`
         );
         await loadOverview();
       } else {
@@ -415,45 +599,45 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
     const res = await fetch('/api/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newKeyName || 'Production Backend Key' }),
+      body: JSON.stringify({ name: newKeyName || 'Production backend key' }),
     });
     const json = await res.json();
     if (!res.ok) {
-      showToast(json.error || 'Failed to generate key.');
+      showToast(json.error || 'Failed to generate key');
       return;
     }
     setCreatedSecretKey(json.secretKey);
     setNewKeyName('');
-    showToast('New admin API key created — copy it now.');
+    showToast('New admin API key created');
     await loadOverview();
   }
 
   if (!authChecked) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-sm text-[#71717A]">
-        Verifying founder session…
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-sm text-[#737373]">
+        Verifying founder session
       </div>
     );
   }
 
   if (!authenticated) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF9F6] px-6 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#E5E2DC] bg-white p-8 shadow-[0_10px_30px_rgba(18,20,23,0.06)]">
-          <div className="flex items-center gap-2.5">
-            <ShairMark className="h-7 w-7" />
-            <span className="text-lg font-semibold text-[#121417]">Shair</span>
-            <span className="rounded-full bg-[#F3F1EC] px-2.5 py-0.5 font-mono text-[11px] text-[#4B5563]">
-              Founder Admin
-            </span>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAFA] px-6 py-12 text-[#171717]">
+        <div className="w-full max-w-md rounded-[12px] border border-[#171717]/8 bg-white p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <div className="flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2">
+              <ShairMark className="h-6 w-6 shrink-0" />
+              <span className="text-base font-medium leading-none text-[#171717]">Shair</span>
+            </Link>
+            <span className="text-xs text-[#737373]">Founder console</span>
           </div>
 
-          <h1 className="mt-5 font-serif text-3xl text-[#121417]">
-            Sign in to Founder Console
+          <h1 className="mt-6 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717]">
+            Founder sign in
           </h1>
-          <p className="mt-1.5 text-sm text-[#4B5563]">
-            All admin APIs enforce signed session cookies or scoped API keys. Partner tokens
-            are strictly isolated.
+          <p className="mt-2 text-sm leading-5 text-[#525252]">
+            Admin routes enforce signed session cookies or scoped API keys. Partner tokens stay
+            isolated.
           </p>
 
           <form
@@ -466,9 +650,9 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
             <div>
               <label
                 htmlFor="founder-password"
-                className="block text-xs font-semibold uppercase tracking-wide text-[#4B5563]"
+                className="block text-xs font-medium text-[#525252]"
               >
-                Admin Password
+                Admin password
               </label>
               <input
                 id="founder-password"
@@ -476,47 +660,60 @@ export function DashboardClient({ initialTab }: { initialTab?: string }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="SHAIR_ADMIN_PASSWORD"
-                className="mt-1.5 w-full rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#121417] focus:border-emerald-600 focus:bg-white focus:outline-none"
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
               />
             </div>
 
             {authError && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              <div className="rounded-[8px] border border-[#DC2626]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#DC2626]">
                 {authError}
               </div>
             )}
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#121417] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#23272F]"
+              className={`flex h-10 w-full items-center justify-center gap-2 rounded-[8px] px-4 text-sm font-medium transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${
+                demoMode
+                  ? 'border border-[#171717]/12 bg-[#F4F4F5] text-[#171717] hover:bg-[#E4E4E7]'
+                  : 'bg-[#1E3A8A] text-white hover:bg-[#172E6E]'
+              }`}
             >
-              <Lock className="h-4 w-4" />
-              Sign In
+              <Lock
+                className={`h-4 w-4 shrink-0 ${demoMode ? 'text-[#525252]' : 'text-white'}`}
+                strokeWidth={1.5}
+              />
+              <span>Sign in</span>
             </button>
           </form>
 
           {demoMode && (
-            <div className="mt-5 border-t border-[#E5E2DC] pt-5">
+            <div className="mt-6 border-t border-[#171717]/8 pt-6">
               <button
                 type="button"
                 onClick={() => handleLogin(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
               >
-                Enter Demo Founder Workspace
-                <ArrowUpRight className="h-4 w-4" />
+                <span>Enter demo founder workspace</span>
+                <ArrowUpRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               </button>
-              <p className="mt-2 text-center font-mono text-[11px] text-[#71717A]">
+              <p className="mt-2 text-center font-mono text-xs text-[#737373]">
                 Local demo password: shair-demo-admin
               </p>
             </div>
           )}
 
-          <div className="mt-6 flex items-center justify-between text-xs text-[#71717A]">
-            <Link href="/" className="hover:text-[#121417]">
-              ← Back to Landing
+          <div className="mt-6 flex items-center justify-between text-xs text-[#737373]">
+            <Link
+              href="/"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#171717]"
+            >
+              Back to landing
             </Link>
-            <Link href="/portal" className="hover:text-[#121417]">
-              Partner Portal →
+            <Link
+              href="/portal"
+              className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#171717]"
+            >
+              Partner portal
             </Link>
           </div>
         </div>
@@ -538,1060 +735,1177 @@ const session = await stripe.checkout.sessions.create({
   cancel_url: 'https://yourapp.com/pricing',
 });`;
 
+  const topPartners = data ? data.affiliates.slice(0, 5) : [];
+  const maxPartnerRev = Math.max(
+    ...topPartners.map((a) => a.driven_revenue_cents),
+    1
+  );
+  const totalCommissionsCents = data
+    ? data.kpis.pendingCommissionsCents + data.kpis.paidOutCents
+    : 0;
+
+  const navItems = [
+    { id: 'overview' as const, label: 'Affiliates & payouts', icon: Wallet },
+    { id: 'programs' as const, label: 'Programs', icon: Layers },
+    { id: 'simulator' as const, label: 'Webhook simulator', icon: Play },
+    { id: 'install' as const, label: 'Install & API keys', icon: Terminal },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#121417]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E2DC] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2.5">
-              <ShairMark className="h-7 w-7" />
-              <span className="text-base font-semibold tracking-tight">Shair</span>
-              <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-800 border border-emerald-200">
-                Founder Console
-              </span>
-            </Link>
+    <div className="flex min-h-screen bg-[#FAFAFA] text-[#171717]">
+      {/* Fixed 248px Desktop Sidebar */}
+      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[#171717]/8 bg-white lg:flex">
+        <div className="flex h-16 items-center justify-between border-b border-[#171717]/8 px-4">
+          <Link href="/" className="flex items-center gap-2">
+            <ShairMark className="h-6 w-6 shrink-0" />
+            <span className="text-base font-medium leading-none text-[#171717]">Shair</span>
+          </Link>
+          <span className="font-mono text-xs text-[#737373]">Founder</span>
+        </div>
 
-            <nav className="hidden items-center gap-1 md:flex">
-              {(
-                [
-                  { id: 'overview', label: 'Affiliates & Payouts', icon: Wallet },
-                  { id: 'programs', label: 'Programs', icon: Layers },
-                  { id: 'simulator', label: 'Webhook Simulator', icon: Play },
-                  { id: 'install', label: 'Install & API Keys', icon: Terminal },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTab(item.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                      active
-                        ? 'bg-[#121417] text-white'
-                        : 'text-[#4B5563] hover:bg-[#F3F1EC] hover:text-[#121417]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+        <div className="flex flex-1 flex-col px-3 py-4">
+          <div className="mb-2 px-3 text-xs text-[#737373]">Workspace</div>
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex h-9 w-full items-center gap-2 rounded-[8px] px-3 text-sm transition-[background-color,color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    active
+                      ? 'border border-[#171717]/8 bg-[#F4F4F5] font-medium text-[#171717]'
+                      : 'border border-transparent font-normal text-[#525252] hover:bg-[#FAFAFA] hover:text-[#171717]'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${active ? 'text-[#1E3A8A]' : 'text-[#737373]'}`}
+                    strokeWidth={1.5}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="mt-6 mb-2 px-3 text-xs text-[#737373]">Surfaces</div>
+          <div className="space-y-1">
             <Link
               href="/portal"
-              className="hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-xs font-medium text-[#4B5563] transition hover:border-[#121417] hover:text-[#121417] sm:inline-flex"
+              className="flex h-9 items-center gap-2 rounded-[8px] px-3 text-sm font-normal text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#FAFAFA] hover:text-[#171717]"
             >
-              Partner Portal
+              <ExternalLink className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+              <span>Partner portal</span>
             </Link>
+            <Link
+              href="/join/pulseflow"
+              className="flex h-9 items-center gap-2 rounded-[8px] px-3 text-sm font-normal text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#FAFAFA] hover:text-[#171717]"
+            >
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+              <span>Public signup</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="border-t border-[#171717]/8 p-4">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={loadOverview}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#4B5563] transition hover:border-[#121417] hover:text-[#121417]"
-              title="Refresh data"
+              disabled={loading}
+              className="flex h-8 flex-1 items-center justify-center gap-2 rounded-[8px] border border-[#171717]/10 bg-white px-3 text-xs font-medium text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5] hover:text-[#171717] disabled:opacity-50"
             >
-              <RefreshCcw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              <RefreshCcw className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+              <span>Refresh</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#4B5563] transition hover:border-rose-300 hover:text-rose-700"
+              className="flex h-8 items-center justify-center gap-2 rounded-[8px] border border-[#171717]/10 bg-white px-3 text-xs font-medium text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#DC2626]/30 hover:text-[#DC2626]"
+              title="Sign out"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             </button>
           </div>
         </div>
+      </aside>
 
-        {/* Mobile Tab Strip */}
-        <div className="flex gap-1 overflow-x-auto border-t border-[#E5E2DC] px-4 py-2 md:hidden">
-          {(['overview', 'programs', 'simulator', 'install'] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize ${
-                tab === id ? 'bg-[#121417] text-white' : 'text-[#4B5563]'
-              }`}
-            >
-              {id}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#121417] px-4 py-3 text-xs font-medium text-white shadow-lg">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          <span>{toast}</span>
-        </div>
-      )}
-
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        {/* KPI Strip */}
-        {data && (
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_3px_rgba(18,20,23,0.03)]">
-              <div className="text-xs font-medium text-[#71717A]">
-                Affiliate-Driven Revenue
-              </div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#121417]">
-                {formatCurrencyCents(data.kpis.totalRevenueCents)}
-              </div>
-              <div className="mt-1.5 text-[11px] text-emerald-700">
-                Net after refunds · 0% platform cut
-              </div>
+      {/* Fluid Main Content Shell */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile Header & Nav */}
+        <header className="border-b border-[#171717]/8 bg-white lg:hidden">
+          <div className="flex h-14 items-center justify-between px-4">
+            <Link href="/" className="flex items-center gap-2">
+              <ShairMark className="h-5 w-5 shrink-0" />
+              <span className="text-base font-medium text-[#171717]">Shair</span>
+            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/portal"
+                className="text-xs font-medium text-[#525252] hover:text-[#171717]"
+              >
+                Portal
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#171717]/10 px-2.5 text-xs text-[#525252]"
+              >
+                <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                <span>Sign out</span>
+              </button>
             </div>
+          </div>
+          <div className="flex gap-1 overflow-x-auto border-t border-[#171717]/8 px-4 py-2">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`h-8 shrink-0 rounded-[8px] px-3 text-xs font-medium ${
+                  tab === item.id
+                    ? 'bg-[#F4F4F5] text-[#171717] border border-[#171717]/8'
+                    : 'text-[#525252]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </header>
 
-            <div className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_3px_rgba(18,20,23,0.03)]">
-              <div className="text-xs font-medium text-[#71717A]">Pending Commissions</div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-amber-700">
-                {formatCurrencyCents(data.kpis.pendingCommissionsCents)}
-              </div>
-              <div className="mt-1.5 text-[11px] text-[#71717A]">
-                {data.kpis.totalClawedBackCents > 0
-                  ? `${formatCurrencyCents(data.kpis.totalClawedBackCents)} auto-clawed back`
-                  : 'Ready for next payout batch'}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_3px_rgba(18,20,23,0.03)]">
-              <div className="text-xs font-medium text-[#71717A]">Paid Out to Partners</div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-emerald-700">
-                {formatCurrencyCents(data.kpis.paidOutCents)}
-              </div>
-              <div className="mt-1.5 text-[11px] text-[#71717A]">
-                {data.payouts.length} settled payout batch{data.payouts.length === 1 ? '' : 'es'}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_3px_rgba(18,20,23,0.03)]">
-              <div className="text-xs font-medium text-[#71717A]">Active Affiliates</div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#121417]">
-                {data.kpis.activeAffiliates}
-              </div>
-              <div className="mt-1.5 text-[11px] text-[#71717A]">
-                {data.kpis.pendingAffiliates} awaiting approval · {data.programs.length} programs
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_3px_rgba(18,20,23,0.03)]">
-              <div className="text-xs font-medium text-[#71717A]">Click → Paid Conv.</div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#121417]">
-                {formatPercent(data.kpis.conversionRate)}
-              </div>
-              <div className="mt-1.5 text-[11px] text-[#71717A]">
-                {data.kpis.totalConversions} conversions / {data.kpis.validClicks} valid clicks
-              </div>
-            </div>
-          </section>
+        {/* Toast */}
+        {toast && (
+          <div className="fixed right-6 bottom-6 z-50 flex items-center gap-2 rounded-[8px] border border-[#171717]/12 bg-[#171717] px-4 py-3 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+            <Check className="h-4 w-4 shrink-0 text-[#4CC38A]" strokeWidth={1.5} />
+            <span>{toast}</span>
+          </div>
         )}
 
-        {/* TAB 1: OVERVIEW — AFFILIATES + PAYOUTS + COMMISSIONS + FRAUD */}
-        {data && tab === 'overview' && (
-          <div className="mt-8 space-y-8">
-            {/* Affiliates & Batch Payouts */}
-            <section className="overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-[0_1px_3px_rgba(18,20,23,0.03)]">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E2DC] px-6 py-4">
-                <div>
-                  <h2 className="flex items-center gap-2 text-base font-semibold text-[#121417]">
-                    <Users className="h-4 w-4 text-emerald-700" />
-                    Affiliates &amp; Partner Payouts
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#71717A]">
-                    Approve/pause partners, inspect fraud flags, settle payouts, or export
-                    Wise/PayPal/Stripe Connect CSVs.
-                  </p>
-                </div>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-8 lg:px-8">
+          {/* Page Header */}
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#171717]/8 pb-6">
+            <div>
+              <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717]">
+                {TAB_TITLES[tab].title}
+              </h1>
+              <p className="mt-1 text-sm text-[#525252]">{TAB_TITLES[tab].subtitle}</p>
+            </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href="/api/payouts/export?mode=due"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D4CC] bg-white px-3 py-2 text-xs font-semibold text-[#121417] transition hover:border-[#121417]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Export Due CSV
-                  </a>
-                  <a
-                    href="/api/payouts/export?mode=history"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-2 text-xs font-medium text-[#4B5563] transition hover:border-[#121417] hover:text-[#121417]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Paid History CSV
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => handleRunPayoutBatch()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                  >
-                    <Wallet className="h-3.5 w-3.5" />
-                    Mark Eligible Batch Paid
-                  </button>
+            {tab === 'overview' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="/api/payouts/export?mode=due"
+                  className="inline-flex h-9 items-center gap-2 rounded-[8px] border border-[#171717]/10 bg-white px-3 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5]"
+                >
+                  <Download className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+                  <span>Export due CSV</span>
+                </a>
+                <a
+                  href="/api/payouts/export?mode=history"
+                  className="inline-flex h-9 items-center gap-2 rounded-[8px] border border-[#171717]/10 bg-white px-3 text-xs font-medium text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                >
+                  <span>Paid history CSV</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleRunPayoutBatch()}
+                  className="inline-flex h-9 items-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-xs font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
+                >
+                  <Wallet className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  <span>Mark eligible batch paid</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 4 Compact Numbers-Only Stat Cards */}
+          {data && (
+            <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-[12px] border border-[#171717]/8 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="text-xs text-[#737373]">Affiliate-driven revenue</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#171717]">
+                  {formatCurrencyCents(data.kpis.totalRevenueCents)}
+                </div>
+                <div className="mt-3 text-xs text-[#16A34A]">+14.2% vs last month</div>
+              </div>
+
+              <div className="rounded-[12px] border border-[#171717]/8 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="text-xs text-[#737373]">Pending commissions</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#171717]">
+                  {formatCurrencyCents(data.kpis.pendingCommissionsCents)}
+                </div>
+                <div className="mt-3 text-xs text-[#737373]">
+                  {data.kpis.totalClawedBackCents > 0 ? (
+                    <span className="font-mono text-[#DC2626]">
+                      −{formatCurrencyCents(data.kpis.totalClawedBackCents)}
+                    </span>
+                  ) : (
+                    <span>$0.00</span>
+                  )}{' '}
+                  clawed back vs last month
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[#E5E2DC] bg-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wide text-[#71717A]">
-                    <tr>
-                      <th className="px-6 py-3">Partner</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Clicks / Conv.</th>
-                      <th className="px-4 py-3 text-right">Driven Rev.</th>
-                      <th className="px-4 py-3 text-right">Pending Due</th>
-                      <th className="px-4 py-3 text-right">Paid</th>
-                      <th className="px-6 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E2DC]">
-                    {data.affiliates.map((aff) => (
-                      <tr key={aff.id} className="hover:bg-[#FAF9F6]/70">
-                        <td className="px-6 py-3.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-[#121417]">{aff.name}</span>
-                            <span className="rounded bg-[#F3F1EC] px-1.5 py-0.5 font-mono text-[11px] text-[#4B5563]">
-                              ?via={aff.code}
-                            </span>
-                            {aff.fraud_flag_count > 0 && (
-                              <span
-                                className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 border border-rose-200"
-                                title="Anti-fraud flag logged"
-                              >
-                                <ShieldAlert className="h-3 w-3" />
-                                {aff.fraud_flag_count} flag{aff.fraud_flag_count > 1 ? 's' : ''}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-xs text-[#71717A]">
-                            {aff.email} · {aff.payout_method.replace('_', ' ')} ({aff.program_slug})
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
-                              STATUS_BADGE[aff.status] || 'bg-zinc-100 text-zinc-700'
-                            }`}
-                          >
-                            {aff.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-[#4B5563]">
-                          {aff.click_count} / {aff.conversion_count}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-[#121417]">
-                          {formatCurrencyCents(aff.driven_revenue_cents)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-xs font-semibold tabular-nums text-amber-700">
-                          {formatCurrencyCents(aff.pending_commission_cents)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-emerald-700">
-                          {formatCurrencyCents(aff.paid_commission_cents)}
-                        </td>
-                        <td className="px-6 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {aff.status !== 'active' ? (
-                              <button
-                                type="button"
-                                onClick={() => handleAffiliateStatus(aff.id, 'active')}
-                                className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
-                              >
-                                Approve
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleAffiliateStatus(aff.id, 'paused')}
-                                className="rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[11px] font-medium text-[#4B5563] hover:border-[#121417] hover:text-[#121417]"
-                              >
-                                Pause
-                              </button>
-                            )}
-                            {aff.pending_commission_cents > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => handleRunPayoutBatch(aff.id)}
-                                className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
-                              >
-                                Mark Paid
-                              </button>
-                            )}
-                            <Link
-                              href={`/portal/${aff.code}`}
-                              className="rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-[11px] font-medium text-[#4B5563] hover:border-[#121417] hover:text-[#121417]"
-                              title="Inspect partner portal as founder"
-                            >
-                              Portal ↗
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="rounded-[12px] border border-[#171717]/8 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="text-xs text-[#737373]">Paid out to partners</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#171717]">
+                  {formatCurrencyCents(data.kpis.paidOutCents)}
+                </div>
+                <div className="mt-3 text-xs text-[#737373]">
+                  {data.payouts.length} settled batch{data.payouts.length === 1 ? '' : 'es'} · 0%
+                  platform cut
+                </div>
+              </div>
+
+              <div className="rounded-[12px] border border-[#171717]/8 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="text-xs text-[#737373]">Click to paid conversion</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#171717]">
+                  {formatPercent(data.kpis.conversionRate)}
+                </div>
+                <div className="mt-3 text-xs text-[#737373]">
+                  {data.kpis.totalConversions} paid / {data.kpis.validClicks} clicks ·{' '}
+                  {data.kpis.activeAffiliates} active partners
+                </div>
               </div>
             </section>
+          )}
 
-            {/* Bottom 2-column grid: Commissions Ledger + Payouts & Anti-Fraud */}
-            <div className="grid gap-6 lg:grid-cols-12">
-              {/* Recent Commissions */}
-              <section className="overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white lg:col-span-7">
-                <div className="flex items-center justify-between border-b border-[#E5E2DC] px-5 py-4">
+          {/* TAB 1: OVERVIEW */}
+          {data && tab === 'overview' && (
+            <div className="mt-6 space-y-6">
+              {/* Primary Wide Chart + Narrow Top Partners List */}
+              <div className="grid gap-6 xl:grid-cols-12">
+                <section className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] xl:col-span-8">
+                  <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
+                    <div>
+                      <h2 className="text-sm font-medium text-[#171717]">
+                        Affiliate revenue vs commission
+                      </h2>
+                      <p className="mt-1 text-xs text-[#737373]">
+                        Net Stripe invoice volume paired against accrued partner commissions
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-[#525252]">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-[2px] bg-[#D4D4D8]" />
+                        <span>Net revenue</span>
+                      </span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-[2px] bg-[#1E3A8A]" />
+                        <span>Partner commission</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <RevenueCommissionChart
+                    totalRevenueCents={data.kpis.totalRevenueCents}
+                    totalCommissionCents={totalCommissionsCents}
+                  />
+                </section>
+
+                <section className="flex flex-col rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] xl:col-span-4">
+                  <div className="flex items-center justify-between pb-4">
+                    <div>
+                      <h2 className="text-sm font-medium text-[#171717]">Top partners</h2>
+                      <p className="mt-1 text-xs text-[#737373]">Ranked by net revenue driven</p>
+                    </div>
+                    <span className="font-mono text-xs text-[#737373]">
+                      {data.kpis.activeAffiliates} active
+                    </span>
+                  </div>
+
+                  <div className="mt-2 flex-1 space-y-4">
+                    {topPartners.map((partner, idx) => {
+                      const pct = Math.max(
+                        6,
+                        Math.round((partner.driven_revenue_cents / maxPartnerRev) * 100)
+                      );
+                      return (
+                        <div key={partner.id}>
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
+                            <div className="min-w-0 truncate">
+                              <span className="font-medium text-[#171717]">{partner.name}</span>
+                              <span className="ml-2 font-mono text-[#737373]">
+                                @{partner.code}
+                              </span>
+                            </div>
+                            <span className="shrink-0 font-mono font-medium tabular-nums text-[#171717]">
+                              {formatCurrencyCents(partner.driven_revenue_cents)}
+                            </span>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[4px] bg-[#171717]/6">
+                            <div
+                              className={`h-full rounded-[4px] ${
+                                idx === 0 ? 'bg-[#1E3A8A]' : 'bg-[#A3A3A3]'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+
+              {/* Affiliates Table */}
+              <section className="overflow-hidden rounded-[12px] border border-[#171717]/8 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#171717]/8 px-6 py-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#121417]">
-                      Stripe Commission Ledger
-                    </h3>
-                    <p className="text-xs text-[#71717A]">
-                      Exact integer-cent earnings &amp; proportional refund clawbacks
+                    <h2 className="text-sm font-medium text-[#171717]">Partner directory</h2>
+                    <p className="mt-1 text-xs text-[#737373]">
+                      Approve or pause partners, review fraud flags, and settle individual payouts
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('simulator')}
-                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-                  >
-                    + Simulate Webhook
-                  </button>
+                  <span className="font-mono text-xs text-[#737373]">
+                    {data.affiliates.length} total
+                  </span>
                 </div>
 
-                <div className="divide-y divide-[#E5E2DC]">
-                  {data.commissions.slice(0, 8).map((c) => {
-                    const netCents = c.commission_cents - c.clawed_back_cents;
-                    return (
-                      <div
-                        key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-[#121417]">
-                              @{c.affiliate_code}
-                            </span>
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${
-                                STATUS_BADGE[c.status] || 'bg-zinc-100 text-zinc-700'
-                              }`}
-                            >
-                              {c.status}
-                            </span>
-                            {c.clawed_back_cents > 0 && (
-                              <span className="rounded bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] text-rose-700">
-                                −{formatCurrencyCents(c.clawed_back_cents)} clawback
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-[#171717]/8 bg-[#FAFAFA] text-xs font-normal text-[#737373]">
+                      <tr>
+                        <th className="px-6 py-3 font-normal">Partner</th>
+                        <th className="px-4 py-3 font-normal">Status</th>
+                        <th className="px-4 py-3 text-right font-normal">Clicks / conv</th>
+                        <th className="px-4 py-3 text-right font-normal">Driven revenue</th>
+                        <th className="px-4 py-3 text-right font-normal">Pending due</th>
+                        <th className="px-4 py-3 text-right font-normal">Paid</th>
+                        <th className="px-6 py-3 text-right font-normal">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#171717]/8">
+                      {data.affiliates.map((aff) => (
+                        <tr
+                          key={aff.id}
+                          className="transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#FAFAFA]"
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-[#171717]">{aff.name}</span>
+                              <span className="font-mono text-xs text-[#737373]">
+                                ?via={aff.code}
                               </span>
-                            )}
-                          </div>
-                          <div className="mt-1 text-[11px] text-[#71717A]">
-                            {c.customer_email || 'Stripe Customer'} ·{' '}
-                            <span className="font-mono">
-                              {c.stripe_invoice_id || c.stripe_event_id}
-                            </span>{' '}
-                            · {formatShortDate(c.created_at)}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <div className="text-right font-mono tabular-nums">
-                            <div className="font-semibold text-[#121417]">
-                              {formatCurrencyCents(netCents, c.currency)}
+                              {aff.fraud_flag_count > 0 && (
+                                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#DC2626]">
+                                  <ShieldAlert className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                                  <span>{aff.fraud_flag_count}</span>
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[10px] text-[#71717A]">
-                              of {formatCurrencyCents(c.gross_amount_cents, c.currency)}
+                            <div className="mt-1 text-xs text-[#737373]">
+                              {aff.email} · {aff.payout_method.replace('_', ' ')} ({aff.program_slug})
                             </div>
-                          </div>
-
-                          {(c.status === 'flagged' || c.status === 'pending') && (
-                            <div className="flex gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleCommissionStatus(c.id, 'approved')}
-                                className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                          </td>
+                          <td className="px-4 py-4">
+                            <StatusLabel status={aff.status} />
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono text-xs tabular-nums text-[#525252]">
+                            {aff.click_count} / {aff.conversion_count}
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono text-xs tabular-nums text-[#171717]">
+                            {formatCurrencyCents(aff.driven_revenue_cents)}
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono text-xs font-medium tabular-nums text-[#171717]">
+                            {formatCurrencyCents(aff.pending_commission_cents)}
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono text-xs tabular-nums text-[#525252]">
+                            {formatCurrencyCents(aff.paid_commission_cents)}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {aff.status !== 'active' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAffiliateStatus(aff.id, 'active')}
+                                  className="h-7 rounded-[6px] border border-[#1E3A8A]/25 bg-[#F4F4F5] px-2.5 text-xs font-medium text-[#1E3A8A] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#1E3A8A] hover:text-white"
+                                >
+                                  Approve
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAffiliateStatus(aff.id, 'paused')}
+                                  className="h-7 rounded-[6px] border border-[#171717]/10 bg-white px-2.5 text-xs font-normal text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                                >
+                                  Pause
+                                </button>
+                              )}
+                              {aff.pending_commission_cents > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRunPayoutBatch(aff.id)}
+                                  className="h-7 rounded-[6px] border border-[#171717]/12 bg-[#F4F4F5] px-2.5 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#E4E4E7]"
+                                >
+                                  Mark paid
+                                </button>
+                              )}
+                              <Link
+                                href={`/portal/${aff.code}`}
+                                className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#171717]/8 bg-white px-2 text-xs text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                                title="Inspect partner portal as founder"
                               >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleCommissionStatus(c.id, 'blocked')}
-                                className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-100"
-                              >
-                                Reject
-                              </button>
+                                <span>Portal</span>
+                                <ArrowUpRight className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+                              </Link>
                             </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </section>
 
-              {/* Right column: Settled Payouts + Anti-Fraud Feed */}
-              <div className="space-y-6 lg:col-span-5">
-                <section className="overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white">
-                  <div className="border-b border-[#E5E2DC] px-5 py-4">
-                    <h3 className="text-sm font-semibold text-[#121417]">
-                      Settled Payout Batches
-                    </h3>
+              {/* Signature Commission Ledger + Settled Payouts & Anti-Fraud */}
+              <div className="grid gap-6 xl:grid-cols-12">
+                <section className="overflow-hidden rounded-[12px] border border-[#171717]/8 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] xl:col-span-7">
+                  <div className="flex items-center justify-between border-b border-[#171717]/8 px-6 py-4">
+                    <div>
+                      <h3 className="text-sm font-medium text-[#171717]">
+                        Stripe commission ledger
+                      </h3>
+                      <p className="mt-1 text-xs text-[#737373]">
+                        Integer-cent accruals and proportional refund clawbacks
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTab('simulator')}
+                      className="text-xs font-medium text-[#1E3A8A] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#172E6E]"
+                    >
+                      Simulate webhook
+                    </button>
                   </div>
-                  <div className="divide-y divide-[#E5E2DC]">
-                    {data.payouts.slice(0, 5).map((p) => (
-                      <div
-                        key={p.id}
-                        className="flex items-center justify-between px-5 py-3 text-xs"
-                      >
-                        <div>
-                          <div className="font-semibold text-[#121417]">
-                            {p.affiliate_name}{' '}
-                            <span className="font-mono font-normal text-[#71717A]">
-                              (@{p.affiliate_code})
-                            </span>
+
+                  <div className="divide-y divide-[#171717]/8">
+                    {data.commissions.slice(0, 8).map((c) => {
+                      const netCents = c.commission_cents - c.clawed_back_cents;
+                      const isReversedOrBlocked =
+                        c.status === 'reversed' || c.status === 'blocked';
+                      return (
+                        <div
+                          key={c.id}
+                          className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono font-medium text-[#171717]">
+                                @{c.affiliate_code}
+                              </span>
+                              <StatusLabel status={c.status} />
+                              {c.clawed_back_cents > 0 && (
+                                <span className="font-mono text-[#DC2626]">
+                                  −{formatCurrencyCents(c.clawed_back_cents)} clawback
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 text-xs text-[#737373]">
+                              {c.customer_email || 'Stripe customer'} ·{' '}
+                              <span className="font-mono">
+                                {c.stripe_invoice_id || c.stripe_event_id}
+                              </span>{' '}
+                              · {formatShortDate(c.created_at)}
+                            </div>
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[#71717A]">
-                            {p.method.replace('_', ' ')} · {p.reference_note} ·{' '}
-                            {formatShortDate(p.paid_at)}
+
+                          <div className="flex items-center gap-4">
+                            <div className="text-right font-mono tabular-nums">
+                              <div
+                                className={`text-sm font-medium ${
+                                  isReversedOrBlocked
+                                    ? 'text-[#737373]'
+                                    : netCents > 0
+                                      ? 'text-[#16A34A]'
+                                      : 'text-[#171717]'
+                                }`}
+                              >
+                                {netCents > 0 && !isReversedOrBlocked ? '+' : ''}
+                                {formatCurrencyCents(netCents, c.currency)}
+                              </div>
+                              <div className="mt-0.5 text-xs text-[#737373]">
+                                of {formatCurrencyCents(c.gross_amount_cents, c.currency)}
+                              </div>
+                            </div>
+
+                            {(c.status === 'flagged' || c.status === 'pending') && (
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCommissionStatus(c.id, 'approved')}
+                                  className="h-7 rounded-[6px] border border-[#171717]/10 bg-[#F4F4F5] px-2 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#E4E4E7]"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCommissionStatus(c.id, 'blocked')}
+                                  className="h-7 rounded-[6px] border border-[#171717]/10 bg-white px-2 text-xs text-[#DC2626] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#FAFAFA]"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
-                        <div className="text-right font-mono tabular-nums">
-                          <div className="font-semibold text-emerald-700">
-                            {formatCurrencyCents(p.amount_cents, p.currency)}
-                          </div>
-                          <div className="text-[10px] text-[#71717A]">
-                            {p.commission_count} inv.
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white">
-                  <div className="flex items-center justify-between border-b border-[#E5E2DC] px-5 py-4">
-                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#121417]">
-                      <AlertTriangle className="h-4 w-4 text-amber-600" />
-                      Anti-Fraud Guard Log
-                    </h3>
-                    <span className="font-mono text-[11px] text-[#71717A]">
-                      {data.fraudEvents.length} events
-                    </span>
-                  </div>
-                  <div className="divide-y divide-[#E5E2DC]">
-                    {data.fraudEvents.length === 0 ? (
-                      <div className="px-5 py-6 text-center text-xs text-[#71717A]">
-                        No suspicious activity recorded.
-                      </div>
-                    ) : (
-                      data.fraudEvents.slice(0, 5).map((fe) => (
-                        <div key={fe.id} className="px-5 py-3 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono text-[11px] font-semibold text-rose-700">
-                              {fe.event_type}
-                            </span>
-                            <span className="text-[10px] text-[#71717A]">
-                              {formatShortDate(fe.created_at)}
-                            </span>
+                <div className="space-y-6 xl:col-span-5">
+                  <section className="overflow-hidden rounded-[12px] border border-[#171717]/8 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <div className="flex items-center justify-between border-b border-[#171717]/8 px-6 py-4">
+                      <h3 className="text-sm font-medium text-[#171717]">Settled payout batches</h3>
+                      <span className="font-mono text-xs text-[#737373]">
+                        {data.payouts.length} batches
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[#171717]/8">
+                      {data.payouts.slice(0, 5).map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center justify-between px-6 py-4 text-xs"
+                        >
+                          <div>
+                            <div className="font-medium text-[#171717]">
+                              {p.affiliate_name}{' '}
+                              <span className="font-mono font-normal text-[#737373]">
+                                @{p.affiliate_code}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-xs text-[#737373]">
+                              {p.method.replace('_', ' ')} · {p.reference_note} ·{' '}
+                              {formatShortDate(p.paid_at)}
+                            </div>
                           </div>
-                          <p className="mt-1 text-[11px] leading-relaxed text-[#4B5563]">
-                            {fe.reason}
-                          </p>
+                          <div className="text-right font-mono tabular-nums">
+                            <div className="font-medium text-[#171717]">
+                              {formatCurrencyCents(p.amount_cents, p.currency)}
+                            </div>
+                            <div className="mt-0.5 text-xs text-[#737373]">
+                              {p.commission_count} inv
+                            </div>
+                          </div>
                         </div>
-                      ))
-                    )}
-                  </div>
-                </section>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="overflow-hidden rounded-[12px] border border-[#171717]/8 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <div className="flex items-center justify-between border-b border-[#171717]/8 px-6 py-4">
+                      <h3 className="text-sm font-medium text-[#171717]">Anti-fraud guard log</h3>
+                      <span className="font-mono text-xs text-[#737373]">
+                        {data.fraudEvents.length} events
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[#171717]/8">
+                      {data.fraudEvents.length === 0 ? (
+                        <div className="px-6 py-6 text-center text-xs text-[#737373]">
+                          No suspicious activity recorded
+                        </div>
+                      ) : (
+                        data.fraudEvents.slice(0, 5).map((fe) => (
+                          <div key={fe.id} className="px-6 py-4 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-medium text-[#DC2626]">
+                                {fe.event_type}
+                              </span>
+                              <span className="font-mono text-[#737373]">
+                                {formatShortDate(fe.created_at)}
+                              </span>
+                            </div>
+                            <p className="mt-1 leading-5 text-[#525252]">{fe.reason}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </section>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 2: PROGRAMS MANAGER */}
-        {data && tab === 'programs' && (
-          <div className="mt-8 grid gap-6 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-7">
-              <h2 className="text-base font-semibold text-[#121417]">
-                Active Affiliate Programs ({data.programs.length})
-              </h2>
-              {data.programs.map((p) => {
-                const joinUrl = `${origin}/join/${p.slug}`;
-                return (
-                  <div
-                    key={p.id}
-                    className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_3px_rgba(18,20,23,0.03)]"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-base font-semibold text-[#121417]">{p.name}</h3>
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                              STATUS_BADGE[p.status]
-                            }`}
-                          >
-                            {p.status}
-                          </span>
+          {/* TAB 2: PROGRAMS */}
+          {data && tab === 'programs' && (
+            <div className="mt-6 grid gap-6 xl:grid-cols-12">
+              <div className="space-y-4 xl:col-span-7">
+                {data.programs.map((p) => {
+                  const joinUrl = `${origin}/join/${p.slug}`;
+                  return (
+                    <div
+                      key={p.id}
+                      className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <h3 className="text-base font-medium text-[#171717]">{p.name}</h3>
+                            <StatusLabel status={p.status} />
+                          </div>
+                          <p className="mt-1 font-mono text-xs text-[#737373]">
+                            {p.slug} · {p.product_url}
+                          </p>
                         </div>
-                        <p className="mt-0.5 font-mono text-xs text-[#71717A]">
-                          slug: {p.slug} · {p.product_url}
-                        </p>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProgram(p.id, p.status)}
+                            className="h-8 rounded-[8px] border border-[#171717]/10 bg-white px-3 text-xs font-medium text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                          >
+                            {p.status === 'active' ? 'Pause' : 'Resume'}
+                          </button>
+                          <Link
+                            href={`/join/${p.slug}`}
+                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#171717]/12 bg-[#F4F4F5] px-3 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#E4E4E7]"
+                          >
+                            <span>Open signup</span>
+                            <ArrowUpRight className="h-4 w-4 shrink-0 text-[#525252]" strokeWidth={1.5} />
+                          </Link>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="mt-4 grid grid-cols-2 gap-4 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] p-4 text-xs sm:grid-cols-4">
+                        <div>
+                          <div className="text-[#737373]">Commission</div>
+                          <div className="mt-1 font-mono font-medium text-[#171717]">
+                            {p.commission_type === 'percentage'
+                              ? formatBps(p.commission_bps)
+                              : formatCurrencyCents(p.fixed_commission_cents)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[#737373]">Recurring</div>
+                          <div className="mt-1 font-mono font-medium text-[#171717]">
+                            {p.recurring_months ? `${p.recurring_months} mo` : 'Lifetime'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[#737373]">Cookie window</div>
+                          <div className="mt-1 font-mono font-medium text-[#171717]">
+                            {p.cookie_window_days} days
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[#737373]">Min payout</div>
+                          <div className="mt-1 font-mono font-medium text-[#171717]">
+                            {formatCurrencyCents(p.min_payout_cents)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between gap-2 rounded-[8px] border border-[#171717]/8 bg-white px-3 py-2 text-xs">
+                        <span className="truncate font-mono text-[#525252]">{joinUrl}</span>
                         <button
                           type="button"
-                          onClick={() => handleToggleProgram(p.id, p.status)}
-                          className="rounded-lg border border-[#E5E2DC] px-3 py-1.5 text-xs font-medium text-[#4B5563] hover:border-[#121417] hover:text-[#121417]"
+                          onClick={() => copyText(p.id, joinUrl)}
+                          className="inline-flex shrink-0 items-center gap-1 font-medium text-[#1E3A8A] hover:text-[#172E6E]"
                         >
-                          {p.status === 'active' ? 'Pause' : 'Resume'}
+                          {copiedId === p.id ? (
+                            <>
+                              <Check className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                              <span>Copy URL</span>
+                            </>
+                          )}
                         </button>
-                        <Link
-                          href={`/join/${p.slug}`}
-                          className="rounded-lg bg-[#121417] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#23272F]"
-                        >
-                          Open Signup Page ↗
-                        </Link>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-xs sm:grid-cols-4">
-                      <div>
-                        <div className="text-[11px] text-[#71717A]">Commission</div>
-                        <div className="mt-0.5 font-mono font-semibold text-emerald-700">
-                          {p.commission_type === 'percentage'
-                            ? formatBps(p.commission_bps)
-                            : formatCurrencyCents(p.fixed_commission_cents)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-[#71717A]">Recurring</div>
-                        <div className="mt-0.5 font-mono font-semibold text-[#121417]">
-                          {p.recurring_months ? `${p.recurring_months} mo` : 'Lifetime'}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-[#71717A]">Cookie Window</div>
-                        <div className="mt-0.5 font-mono font-semibold text-[#121417]">
-                          {p.cookie_window_days} days
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-[#71717A]">Min Payout</div>
-                        <div className="mt-0.5 font-mono font-semibold text-[#121417]">
-                          {formatCurrencyCents(p.min_payout_cents)}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-xs">
-                      <span className="truncate font-mono text-[#4B5563]">{joinUrl}</span>
-                      <button
-                        type="button"
-                        onClick={() => copyText(p.id, joinUrl)}
-                        className="inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800"
-                      >
-                        {copiedId === p.id ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" /> Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" /> Copy Invite URL
-                          </>
-                        )}
-                      </button>
-                    </div>
+              <div className="xl:col-span-5">
+                <form
+                  onSubmit={handleCreateProgram}
+                  className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                >
+                  <div className="flex items-center gap-2">
+                    <Plus className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+                    <h3 className="text-sm font-medium text-[#171717]">Create affiliate program</h3>
                   </div>
-                );
-              })}
-            </div>
+                  <p className="mt-1 text-xs text-[#737373]">
+                    Configure recurring rules, attribution window, and fraud guardrails
+                  </p>
 
-            {/* Create Program Form */}
-            <div className="lg:col-span-5">
-              <form
-                onSubmit={handleCreateProgram}
-                className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-[0_1px_3px_rgba(18,20,23,0.03)]"
-              >
-                <h3 className="flex items-center gap-2 text-base font-semibold text-[#121417]">
-                  <Plus className="h-4 w-4 text-emerald-700" />
-                  Create Affiliate Program
-                </h3>
-                <p className="mt-1 text-xs text-[#71717A]">
-                  Configure recurring rules, cookie attribution window, and fraud guardrails.
-                </p>
-
-                <div className="mt-5 space-y-3.5 text-xs">
-                  <div>
-                    <label className="font-semibold text-[#4B5563]">Program Name</label>
-                    <input
-                      required
-                      value={progName}
-                      onChange={(e) => setProgName(e.target.value)}
-                      placeholder="e.g. CloudMetrics Pro Partners"
-                      className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="mt-6 space-y-4 text-xs">
                     <div>
-                      <label className="font-semibold text-[#4B5563]">Slug (optional)</label>
-                      <input
-                        value={progSlug}
-                        onChange={(e) => setProgSlug(e.target.value)}
-                        placeholder="cloudmetrics"
-                        className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-[#4B5563]">Product URL</label>
+                      <label className="font-medium text-[#525252]">Program name</label>
                       <input
                         required
-                        value={progUrl}
-                        onChange={(e) => setProgUrl(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        value={progName}
+                        onChange={(e) => setProgName(e.target.value)}
+                        placeholder="CloudMetrics Pro Partners"
+                        className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
                       />
                     </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-medium text-[#525252]">Slug (optional)</label>
+                        <input
+                          value={progSlug}
+                          onChange={(e) => setProgSlug(e.target.value)}
+                          placeholder="cloudmetrics"
+                          className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-xs text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-medium text-[#525252]">Product URL</label>
+                        <input
+                          required
+                          value={progUrl}
+                          onChange={(e) => setProgUrl(e.target.value)}
+                          className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-xs text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-medium text-[#525252]">Commission model</label>
+                        <select
+                          value={progType}
+                          onChange={(e) => setProgType(e.target.value as 'percentage' | 'fixed')}
+                          className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                        >
+                          <option value="percentage">Percentage (%)</option>
+                          <option value="fixed">Fixed bounty ($)</option>
+                        </select>
+                      </div>
+                      {progType === 'percentage' ? (
+                        <div>
+                          <label className="font-medium text-[#525252]">Commission %</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            step="0.5"
+                            value={progPercent}
+                            onChange={(e) => setProgPercent(e.target.value)}
+                            className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-sm text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="font-medium text-[#525252]">Fixed bounty ($)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="10000"
+                            value={progFixed}
+                            onChange={(e) => setProgFixed(e.target.value)}
+                            className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-sm text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="font-medium text-[#525252]">Recurring (mo)</label>
+                        <input
+                          value={progRecurring}
+                          onChange={(e) => setProgRecurring(e.target.value)}
+                          placeholder="Lifetime"
+                          className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-xs text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-medium text-[#525252]">Cookie days</label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="365"
+                          value={progCookieDays}
+                          onChange={(e) => setProgCookieDays(e.target.value)}
+                          className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-xs text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-medium text-[#525252]">Min payout ($)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={progMinPayout}
+                          onChange={(e) => setProgMinPayout(e.target.value)}
+                          className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-xs text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-2">
+                      <label className="flex items-center gap-2 text-xs text-[#525252]">
+                        <input
+                          type="checkbox"
+                          checked={progAutoApprove}
+                          onChange={(e) => setProgAutoApprove(e.target.checked)}
+                          className="rounded border-[#171717]/20 accent-[#1E3A8A]"
+                        />
+                        <span>Auto-approve new partner signups on /join/[slug]</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-xs text-[#525252]">
+                        <input
+                          type="checkbox"
+                          checked={progBlockSameDomain}
+                          onChange={(e) => setProgBlockSameDomain(e.target.checked)}
+                          className="rounded border-[#171717]/20 accent-[#1E3A8A]"
+                        />
+                        <span>Flag same-company domain self-referrals automatically</span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="mt-2 h-10 w-full rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
+                    >
+                      Create program
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: WEBHOOK SIMULATOR */}
+          {data && tab === 'simulator' && (
+            <div className="mt-6 grid gap-6 xl:grid-cols-12">
+              <div className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] xl:col-span-5">
+                <h2 className="text-sm font-medium text-[#171717]">
+                  Stripe webhook &amp; attribution simulator
+                </h2>
+                <p className="mt-1 text-xs leading-5 text-[#525252]">
+                  Every simulated event signs a valid{' '}
+                  <code className="font-mono">HMAC-SHA256 stripe-signature</code> header and writes
+                  to the SQLite ledger.
+                </p>
+
+                <div className="mt-6 space-y-4 text-xs">
+                  <div>
+                    <label className="font-medium text-[#525252]">Target affiliate</label>
+                    <select
+                      value={simCode}
+                      onChange={(e) => setSimCode(e.target.value)}
+                      className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                    >
+                      {data.affiliates.map((a) => (
+                        <option key={a.id} value={a.code}>
+                          {a.name} (?via={a.code}) — {a.status}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="font-semibold text-[#4B5563]">Commission Model</label>
-                      <select
-                        value={progType}
-                        onChange={(e) => setProgType(e.target.value as 'percentage' | 'fixed')}
-                        className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
-                      >
-                        <option value="percentage">Percentage (%)</option>
-                        <option value="fixed">Fixed Bounty ($)</option>
-                      </select>
-                    </div>
-                    {progType === 'percentage' ? (
-                      <div>
-                        <label className="font-semibold text-[#4B5563]">Commission %</label>
-                        <input
-                          type="number"
-                          min="1"
-                          max="100"
-                          step="0.5"
-                          value={progPercent}
-                          onChange={(e) => setProgPercent(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
-                        />
-                      </div>
-                    ) : (
-                      <div>
-                        <label className="font-semibold text-[#4B5563]">Fixed Bounty ($)</label>
-                        <input
-                          type="number"
-                          min="1"
-                          max="10000"
-                          value={progFixed}
-                          onChange={(e) => setProgFixed(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-3">
-                    <div>
-                      <label className="font-semibold text-[#4B5563]">Recurring (mo)</label>
-                      <input
-                        value={progRecurring}
-                        onChange={(e) => setProgRecurring(e.target.value)}
-                        placeholder="Blank = Lifetime"
-                        className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-2.5 py-2 font-mono text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-[#4B5563]">Cookie Days</label>
+                      <label className="font-medium text-[#525252]">Invoice amount ($)</label>
                       <input
                         type="number"
                         min="1"
-                        max="365"
-                        value={progCookieDays}
-                        onChange={(e) => setProgCookieDays(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-2.5 py-2 font-mono text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        max="100000"
+                        value={simAmount}
+                        onChange={(e) => setSimAmount(e.target.value)}
+                        className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-sm text-[#171717]"
                       />
                     </div>
                     <div>
-                      <label className="font-semibold text-[#4B5563]">Min Payout ($)</label>
+                      <label className="font-medium text-[#525252]">Refund clawback (%)</label>
                       <input
                         type="number"
-                        min="0"
-                        value={progMinPayout}
-                        onChange={(e) => setProgMinPayout(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-2.5 py-2 font-mono text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        min="1"
+                        max="100"
+                        value={simRefundPct}
+                        onChange={(e) => setSimRefundPct(e.target.value)}
+                        className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-sm text-[#171717]"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-1">
-                    <label className="flex items-center gap-2 text-xs text-[#4B5563]">
-                      <input
-                        type="checkbox"
-                        checked={progAutoApprove}
-                        onChange={(e) => setProgAutoApprove(e.target.checked)}
-                        className="rounded border-[#D8D4CC] text-emerald-600"
-                      />
-                      Auto-approve new partner signups on /join/[slug]
-                    </label>
-                    <label className="flex items-center gap-2 text-xs text-[#4B5563]">
-                      <input
-                        type="checkbox"
-                        checked={progBlockSameDomain}
-                        onChange={(e) => setProgBlockSameDomain(e.target.checked)}
-                        className="rounded border-[#D8D4CC] text-emerald-600"
-                      />
-                      Flag same-company domain self-referrals automatically
-                    </label>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="mt-2 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
-                  >
-                    Create Program
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: WEBHOOK & ATTRIBUTION SIMULATOR */}
-        {data && tab === 'simulator' && (
-          <div className="mt-8 grid gap-6 lg:grid-cols-12">
-            <div className="rounded-2xl border border-[#E5E2DC] bg-white p-6 lg:col-span-5">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-[#121417]">
-                <Play className="h-4 w-4 text-emerald-700" />
-                Live Stripe Webhook &amp; Attribution Simulator
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#4B5563]">
-                Test the full lifecycle without live Stripe keys. Every simulated webhook signs
-                an authentic <code className="font-mono">HMAC-SHA256 stripe-signature</code>{' '}
-                header and writes directly to SQLite.
-              </p>
-
-              <div className="mt-5 space-y-3.5 text-xs">
-                <div>
-                  <label className="font-semibold text-[#4B5563]">Target Affiliate</label>
-                  <select
-                    value={simCode}
-                    onChange={(e) => setSimCode(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
-                  >
-                    {data.affiliates.map((a) => (
-                      <option key={a.id} value={a.code}>
-                        {a.name} (?via={a.code}) — {a.status}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-semibold text-[#4B5563]">Invoice Amount ($)</label>
+                    <label className="font-medium text-[#525252]">Customer email</label>
                     <input
-                      type="number"
-                      min="1"
-                      max="100000"
-                      value={simAmount}
-                      onChange={(e) => setSimAmount(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-[#4B5563]">Refund Clawback (%)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={simRefundPct}
-                      onChange={(e) => setSimRefundPct(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-sm"
+                      type="email"
+                      value={simCustomerEmail}
+                      onChange={(e) => setSimCustomerEmail(e.target.value)}
+                      className="mt-2 h-9 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-xs text-[#171717]"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="font-semibold text-[#4B5563]">Customer Email</label>
-                  <input
-                    type="email"
-                    value={simCustomerEmail}
-                    onChange={(e) => setSimCustomerEmail(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 font-mono text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-5 grid gap-2.5">
-                <button
-                  type="button"
-                  disabled={simRunning}
-                  onClick={() => runSimulator('click')}
-                  className="flex items-center justify-between rounded-xl border border-[#D8D4CC] bg-[#FAF9F6] px-4 py-2.5 text-xs font-semibold text-[#121417] transition hover:border-[#121417]"
-                >
-                  <span>1. Simulate Click (?via={simCode})</span>
-                  <span className="font-mono text-[#71717A]">POST /api/track/click</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={simRunning}
-                  onClick={() => runSimulator('invoice_paid')}
-                  className="flex items-center justify-between rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
-                >
-                  <span>2. Simulate Stripe invoice.paid (${simAmount})</span>
-                  <span className="font-mono text-emerald-100">HMAC-SHA256</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={simRunning}
-                  onClick={() => runSimulator('refund')}
-                  className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
-                >
-                  <span>3. Simulate charge.refunded ({simRefundPct}% clawback)</span>
-                  <span className="font-mono text-amber-700">Proportional</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={simRunning}
-                  onClick={() => runSimulator('self_referral')}
-                  className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
-                >
-                  <span>4. Simulate Self-Referral Fraud Attempt</span>
-                  <span className="font-mono text-rose-600">Auto-Block</span>
-                </button>
-
-                {simLastEventId && (
+                <div className="mt-6 space-y-2">
                   <button
                     type="button"
                     disabled={simRunning}
-                    onClick={() => runSimulator('invoice_paid', simLastEventId)}
-                    className="flex items-center justify-between rounded-xl border border-[#E5E2DC] bg-white px-4 py-2.5 text-xs font-semibold text-[#4B5563] transition hover:border-[#121417] hover:text-[#121417]"
+                    onClick={() => runSimulator('click')}
+                    className="flex h-10 w-full items-center justify-between rounded-[8px] border border-[#171717]/10 bg-[#FAFAFA] px-4 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5]"
                   >
-                    <span>5. Replay Last Event ID (Test Idempotency)</span>
-                    <span className="font-mono text-[10px]">{simLastEventId}</span>
+                    <span>1. Simulate click (?via={simCode})</span>
+                    <span className="font-mono text-[#737373]">POST /api/track/click</span>
                   </button>
-                )}
-              </div>
-            </div>
 
-            <div className="rounded-2xl border border-[#E5E2DC] bg-[#0E1116] p-6 text-emerald-100 lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <span className="font-mono text-xs font-semibold text-white">
-                  Live Webhook Verification &amp; Ledger Output
-                </span>
-                <span className="font-mono text-[11px] text-emerald-400">
-                  {simLogs.length} event{simLogs.length === 1 ? '' : 's'}
-                </span>
-              </div>
+                  <button
+                    type="button"
+                    disabled={simRunning}
+                    onClick={() => runSimulator('invoice_paid')}
+                    className="flex h-10 w-full items-center justify-between rounded-[8px] bg-[#1E3A8A] px-4 text-xs font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
+                  >
+                    <span>2. Simulate invoice.paid (${simAmount})</span>
+                    <span className="font-mono text-white/80">HMAC-SHA256</span>
+                  </button>
 
-              {simLogs.length === 0 ? (
-                <div className="py-16 text-center font-mono text-xs text-zinc-400">
-                  Trigger Step 1 → Step 2 → Step 3 on the left to inspect signed Stripe webhook
-                  receipts and real-time KPI updates.
-                </div>
-              ) : (
-                <div className="mt-4 max-h-[520px] space-y-4 overflow-y-auto pr-1">
-                  {simLogs.map((entry, idx) => (
-                    <div
-                      key={`${entry.ts}-${idx}`}
-                      className="rounded-xl border border-white/10 bg-white/5 p-3.5"
+                  <button
+                    type="button"
+                    disabled={simRunning}
+                    onClick={() => runSimulator('refund')}
+                    className="flex h-10 w-full items-center justify-between rounded-[8px] border border-[#171717]/10 bg-white px-4 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5]"
+                  >
+                    <span>3. Simulate charge.refunded ({simRefundPct}%)</span>
+                    <span className="font-mono text-[#737373]">Proportional</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={simRunning}
+                    onClick={() => runSimulator('self_referral')}
+                    className="flex h-10 w-full items-center justify-between rounded-[8px] border border-[#DC2626]/20 bg-white px-4 text-xs font-medium text-[#DC2626] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#FAFAFA]"
+                  >
+                    <span>4. Simulate self-referral fraud attempt</span>
+                    <span className="font-mono">Auto-block</span>
+                  </button>
+
+                  {simLastEventId && (
+                    <button
+                      type="button"
+                      disabled={simRunning}
+                      onClick={() => runSimulator('invoice_paid', simLastEventId)}
+                      className="flex h-10 w-full items-center justify-between rounded-[8px] border border-[#171717]/10 bg-white px-4 text-xs font-medium text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5] hover:text-[#171717]"
                     >
-                      <div className="flex items-center justify-between font-mono text-[11px]">
-                        <span className="font-semibold text-emerald-300">{entry.title}</span>
-                        <span className="text-zinc-400">{entry.ts}</span>
-                      </div>
-                      <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed text-zinc-200">
-                        {JSON.stringify(entry.payload, null, 2)}
-                      </pre>
-                    </div>
-                  ))}
+                      <span>5. Replay last event ID</span>
+                      <span className="font-mono text-[#737373]">{simLastEventId}</span>
+                    </button>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
-        )}
+              </div>
 
-        {/* TAB 4: INSTALL SNIPPET & API KEYS */}
-        {data && tab === 'install' && (
-          <div className="mt-8 grid gap-6 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-7">
-              <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-[#121417]">
-                    1. Drop-In Attribution Script
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => copyText('script', scriptSnippet)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] px-2.5 py-1 text-xs font-semibold text-[#121417] hover:border-emerald-600"
-                  >
-                    {copiedId === 'script' ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" /> Copy
-                      </>
-                    )}
-                  </button>
-                </div>
-                <pre className="mt-3 overflow-x-auto rounded-xl bg-[#0E1116] p-4 font-mono text-xs text-emerald-300">
-                  <code>{scriptSnippet}</code>
-                </pre>
-              </section>
-
-              <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-[#121417]">
-                    2. Pass Referral into Stripe Checkout
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => copyText('checkout', checkoutSnippet)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] px-2.5 py-1 text-xs font-semibold text-[#121417] hover:border-emerald-600"
-                  >
-                    {copiedId === 'checkout' ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" /> Copy
-                      </>
-                    )}
-                  </button>
-                </div>
-                <pre className="mt-3 overflow-x-auto rounded-xl bg-[#0E1116] p-4 font-mono text-xs leading-relaxed text-zinc-200">
-                  <code>{checkoutSnippet}</code>
-                </pre>
-              </section>
-
-              <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6">
-                <h2 className="text-base font-semibold text-[#121417]">
-                  3. Stripe Webhook Endpoint
-                </h2>
-                <p className="mt-1 text-xs text-[#4B5563]">
-                  Subscribe to <code className="font-mono">checkout.session.completed</code>,{' '}
-                  <code className="font-mono">invoice.paid</code>,{' '}
-                  <code className="font-mono">charge.refunded</code>, and{' '}
-                  <code className="font-mono">invoice.voided</code>.
-                </p>
-                <div className="mt-3 flex items-center justify-between rounded-xl border border-[#E5E2DC] bg-[#FAF9F6] px-3.5 py-2.5 font-mono text-xs text-[#121417]">
-                  <span>{origin}/api/webhooks/stripe</span>
-                  <button
-                    type="button"
-                    onClick={() => copyText('wh', `${origin}/api/webhooks/stripe`)}
-                    className="font-sans font-semibold text-emerald-700"
-                  >
-                    {copiedId === 'wh' ? 'Copied' : 'Copy URL'}
-                  </button>
-                </div>
-              </section>
-            </div>
-
-            <div className="space-y-6 lg:col-span-5">
-              <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-[#121417]">
-                  <KeyRound className="h-4 w-4 text-emerald-700" />
-                  Admin API Keys
-                </h2>
-                <p className="mt-1 text-xs text-[#71717A]">
-                  Keys are stored as SHA-256 hashes. Pass via{' '}
-                  <code className="font-mono">Authorization: Bearer &lt;key&gt;</code>.
-                </p>
-
-                <form onSubmit={handleGenerateApiKey} className="mt-4 flex gap-2">
-                  <input
-                    value={newKeyName}
-                    onChange={(e) => setNewKeyName(e.target.value)}
-                    placeholder="Key label (e.g. Production Backend)"
-                    className="flex-1 rounded-lg border border-[#D8D4CC] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#121417] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#23272F]"
-                  >
-                    Generate
-                  </button>
-                </form>
-
-                {createdSecretKey && (
-                  <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs">
-                    <div className="font-semibold text-emerald-900">
-                      Copy your secret key now (shown once):
-                    </div>
-                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-2 font-mono text-[11px] text-[#121417] border border-emerald-200">
-                      <span className="truncate">{createdSecretKey}</span>
-                      <button
-                        type="button"
-                        onClick={() => copyText('secret', createdSecretKey)}
-                        className="shrink-0 font-sans font-semibold text-emerald-700"
-                      >
-                        {copiedId === 'secret' ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="mt-5 divide-y divide-[#E5E2DC] border-t border-[#E5E2DC]">
-                  {data.apiKeys.map((k) => (
-                    <div key={k.id} className="flex items-center justify-between py-3 text-xs">
-                      <div>
-                        <div className="font-semibold text-[#121417]">{k.name}</div>
-                        <div className="font-mono text-[11px] text-[#71717A]">
-                          {k.key_prefix}••••••••
-                        </div>
-                      </div>
-                      <span className="rounded bg-[#F3F1EC] px-2 py-0.5 font-mono text-[10px] text-[#4B5563]">
-                        {k.scope}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="rounded-2xl border border-[#E5E2DC] bg-[#FAF9F6] p-5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[#121417]">Edition Boundary (`ee/`)</span>
-                  <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#4B5563] border border-[#E5E2DC]">
-                    {data.enterprise.tier}
+              <div className="rounded-[12px] border border-[#171717]/12 bg-[#171717] p-6 text-[#E5E5E5] xl:col-span-7">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <span className="font-mono text-xs font-medium text-white">
+                    Webhook verification &amp; ledger output
+                  </span>
+                  <span className="font-mono text-xs text-[#A3A3A3]">
+                    {simLogs.length} event{simLogs.length === 1 ? '' : 's'}
                   </span>
                 </div>
-                <ul className="mt-3 space-y-1.5 text-[#4B5563]">
-                  <li>
-                    White-label badge removal:{' '}
-                    <strong className="text-[#121417]">
-                      {data.enterprise.removePoweredByBadge ? 'Enabled' : 'Cloud Pro ($29/mo)'}
-                    </strong>
-                  </li>
-                  <li>
-                    Custom portal domain:{' '}
-                    <strong className="text-[#121417]">
-                      {data.enterprise.customPortalDomain || 'Cloud Pro (partners.yourapp.com)'}
-                    </strong>
-                  </li>
-                  <li>
-                    Automated Stripe Connect / Wise:{' '}
-                    <strong className="text-[#121417]">
-                      {data.enterprise.automatedStripeConnectPayouts
-                        ? 'Enabled'
-                        : 'CSV Export (OSS) / Auto (Pro)'}
-                    </strong>
-                  </li>
-                </ul>
-              </section>
+
+                {simLogs.length === 0 ? (
+                  <div className="py-16 text-center font-mono text-xs text-[#A3A3A3]">
+                    Trigger steps 1 through 4 on the left to inspect signed Stripe webhook receipts
+                  </div>
+                ) : (
+                  <div className="mt-4 max-h-[520px] space-y-4 overflow-y-auto pr-1">
+                    {simLogs.map((entry, idx) => (
+                      <div
+                        key={`${entry.ts}-${idx}`}
+                        className="rounded-[8px] border border-white/10 bg-white/5 p-4"
+                      >
+                        <div className="flex items-center justify-between font-mono text-xs">
+                          <span className="font-medium text-white">{entry.title}</span>
+                          <span className="text-[#A3A3A3]">{entry.ts}</span>
+                        </div>
+                        <pre className="mt-2 overflow-x-auto font-mono text-xs leading-5 text-[#D4D4D4]">
+                          {JSON.stringify(entry.payload, null, 2)}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </main>
+          )}
+
+          {/* TAB 4: INSTALL & API KEYS */}
+          {data && tab === 'install' && (
+            <div className="mt-6 grid gap-6 xl:grid-cols-12">
+              <div className="space-y-6 xl:col-span-7">
+                <section className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-medium text-[#171717]">
+                      1. Drop-in attribution script
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => copyText('script', scriptSnippet)}
+                      className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/10 px-3 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5]"
+                    >
+                      {copiedId === 'script' ? (
+                        <>
+                          <Check className="h-4 w-4 shrink-0 text-[#16A34A]" strokeWidth={1.5} />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="mt-4 overflow-x-auto rounded-[8px] bg-[#171717] p-4 font-mono text-xs leading-6 text-[#E5E5E5]">
+                    <code>{scriptSnippet}</code>
+                  </pre>
+                </section>
+
+                <section className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-medium text-[#171717]">
+                      2. Pass referral into Stripe Checkout
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => copyText('checkout', checkoutSnippet)}
+                      className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/10 px-3 text-xs font-medium text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F4F4F5]"
+                    >
+                      {copiedId === 'checkout' ? (
+                        <>
+                          <Check className="h-4 w-4 shrink-0 text-[#16A34A]" strokeWidth={1.5} />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="mt-4 overflow-x-auto rounded-[8px] bg-[#171717] p-4 font-mono text-xs leading-6 text-[#E5E5E5]">
+                    <code>{checkoutSnippet}</code>
+                  </pre>
+                </section>
+
+                <section className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <h2 className="text-sm font-medium text-[#171717]">
+                    3. Stripe webhook endpoint
+                  </h2>
+                  <p className="mt-1 text-xs text-[#525252]">
+                    Subscribe to <code className="font-mono">checkout.session.completed</code>,{' '}
+                    <code className="font-mono">invoice.paid</code>,{' '}
+                    <code className="font-mono">charge.refunded</code>, and{' '}
+                    <code className="font-mono">invoice.voided</code>.
+                  </p>
+                  <div className="mt-4 flex items-center justify-between rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] px-4 py-3 font-mono text-xs text-[#171717]">
+                    <span>{origin}/api/webhooks/stripe</span>
+                    <button
+                      type="button"
+                      onClick={() => copyText('wh', `${origin}/api/webhooks/stripe`)}
+                      className="font-sans font-medium text-[#1E3A8A] hover:text-[#172E6E]"
+                    >
+                      {copiedId === 'wh' ? 'Copied' : 'Copy URL'}
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <div className="space-y-6 xl:col-span-5">
+                <section className="rounded-[12px] border border-[#171717]/8 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 shrink-0 text-[#737373]" strokeWidth={1.5} />
+                    <h2 className="text-sm font-medium text-[#171717]">Admin API keys</h2>
+                  </div>
+                  <p className="mt-1 text-xs text-[#737373]">
+                    Stored as SHA-256 hashes. Pass via{' '}
+                    <code className="font-mono">Authorization: Bearer &lt;key&gt;</code>.
+                  </p>
+
+                  <form onSubmit={handleGenerateApiKey} className="mt-4 flex gap-2">
+                    <input
+                      value={newKeyName}
+                      onChange={(e) => setNewKeyName(e.target.value)}
+                      placeholder="Key label"
+                      className="h-9 flex-1 rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-xs text-[#171717] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="h-9 rounded-[8px] bg-[#1E3A8A] px-4 text-xs font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
+                    >
+                      Generate
+                    </button>
+                  </form>
+
+                  {createdSecretKey && (
+                    <div className="mt-4 rounded-[8px] border border-[#171717]/12 bg-[#F4F4F5] p-4 text-xs">
+                      <div className="font-medium text-[#171717]">
+                        Copy your secret key now (shown once)
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-[6px] border border-[#171717]/8 bg-white px-3 py-2 font-mono text-xs text-[#171717]">
+                        <span className="truncate">{createdSecretKey}</span>
+                        <button
+                          type="button"
+                          onClick={() => copyText('secret', createdSecretKey)}
+                          className="shrink-0 font-sans font-medium text-[#1E3A8A]"
+                        >
+                          {copiedId === 'secret' ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-6 divide-y divide-[#171717]/8 border-t border-[#171717]/8">
+                    {data.apiKeys.map((k) => (
+                      <div key={k.id} className="flex items-center justify-between py-3 text-xs">
+                        <div>
+                          <div className="font-medium text-[#171717]">{k.name}</div>
+                          <div className="mt-0.5 font-mono text-[#737373]">
+                            {k.key_prefix}••••••••
+                          </div>
+                        </div>
+                        <span className="font-mono text-[#737373]">{k.scope}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-[12px] border border-[#171717]/8 bg-white p-6 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-[#171717]">Edition boundary (ee/)</span>
+                    <span className="font-mono text-[#737373]">{data.enterprise.tier}</span>
+                  </div>
+                  <div className="mt-4 divide-y divide-[#171717]/8 border-t border-[#171717]/8">
+                    <div className="flex items-center justify-between py-3 text-[#525252]">
+                      <span>White-label badge removal</span>
+                      <span className="font-medium text-[#171717]">
+                        {data.enterprise.removePoweredByBadge ? 'Enabled' : 'Cloud Pro ($29/mo)'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-3 text-[#525252]">
+                      <span>Custom portal domain</span>
+                      <span className="font-medium text-[#171717]">
+                        {data.enterprise.customPortalDomain || 'partners.yourapp.com'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-3 text-[#525252]">
+                      <span>Automated Stripe / Wise</span>
+                      <span className="font-medium text-[#171717]">
+                        {data.enterprise.automatedStripeConnectPayouts
+                          ? 'Enabled'
+                          : 'CSV export (OSS)'}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

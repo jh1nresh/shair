@@ -4,6 +4,10 @@
 
 Drop a 2 KB first-party tracking script onto your SaaS, point Stripe webhooks at Shair, and run a full affiliate program with exact integer-cent recurring commissions, automatic proportional refund clawbacks, built-in anti-fraud protection, a partner portal, and 1-click CSV payouts — **self-hosted for $0/mo (AGPL-3.0)** or managed on **Shair Cloud Pro ($29/mo flat, 0% revenue cut)**.
 
+![Shair Landing Page](./docs/shair-landing-unslop.png)
+
+![Shair Founder Dashboard](./docs/shair-dashboard-unslop.png)
+
 ---
 
 ## Why Shair?

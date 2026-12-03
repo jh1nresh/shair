@@ -1,33 +1,25 @@
 import type { Metadata } from 'next';
-import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import './globals.css';
 
-const instrumentSerif = Instrument_Serif({
+const ibmPlexSans = IBM_Plex_Sans({
   subsets: ['latin'],
-  weight: '400',
-  style: ['normal', 'italic'],
-  variable: '--font-serif',
-  display: 'swap',
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '500', '600'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500'],
   variable: '--font-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Shair — Open-Source Stripe Affiliate & Referral Engine',
+  title: 'Shair — First-Party Stripe Affiliate Engine',
   description:
-    'The open-source Rewardful & Tolt alternative. Drop-in 2KB attribution script, exact integer-cent Stripe webhook commissions, automatic refund clawbacks, anti-fraud checks, and partner portal.',
+    'First-party Stripe affiliate tracking, integer-cent commission ledger, proportional refund clawbacks, anti-fraud checks, and partner portal for SaaS companies.',
 };
 
 export default function RootLayout({
@@ -38,9 +30,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
-      <body className="min-h-screen bg-[#FAF9F6] text-[#121417] font-sans antialiased selection:bg-emerald-100 selection:text-emerald-950">
+      <body className="min-h-screen bg-[#F5F7FA] text-[#111827] font-sans antialiased selection:bg-[#1E3A8A]/15 selection:text-[#111827]">
         {children}
       </body>
     </html>
