@@ -49,6 +49,7 @@ Out of the box you get:
 100% open source under AGPL-3.0 (SQLite instant local boot + Postgres & Docker Compose ready).
 Self-host free forever, or use managed Cloud Pro for a flat $29/mo with 0% revenue cut.
 
+Live demo: https://shair.jeezlabs.io
 Repo: https://github.com/jh1nresh/shair
 Try it locally in 1 command: `npm install && npm run dev`
 
@@ -62,7 +63,7 @@ Show HN: Shair – Open-source Rewardful/Tolt alternative for Stripe SaaS affili
 **Body:**
 Hi HN,
 
-I built Shair (https://github.com/jh1nresh/shair), an open-source (AGPL-3.0) Stripe-native affiliate and referral tracking engine for SaaS products.
+I built Shair (https://shair.jeezlabs.io | https://github.com/jh1nresh/shair), an open-source (AGPL-3.0) Stripe-native affiliate and referral tracking engine for SaaS products.
 
 Most hosted affiliate tools (Rewardful, Tolt, FirstPromoter) charge $49–$199/mo with MRR tier caps for what is fundamentally four pieces of software:
 1. A small first-party script that reads `?via=<code>` and sets a cookie (`/shair.js`, ~2 KB).
@@ -88,6 +89,7 @@ Shair — Open-source, self-hosted Stripe SaaS affiliate & referral tracker (Rew
 **Body:**
 If you run a Stripe-based SaaS and don't want to pay $49–$199/mo for Rewardful, Tolt, or FirstPromoter, I just open-sourced **Shair** (AGPL-3.0):
 
+**Live Demo:** https://shair.jeezlabs.io
 **GitHub:** https://github.com/jh1nresh/shair
 
 **What it does:**

@@ -610,10 +610,10 @@ function seedDemoData(db: Database.Database): void {
 }
 
 export function getDb(overridePath?: string): Database.Database {
-  const targetPath =
-    overridePath ||
-    process.env.SHAIR_DB_PATH ||
-    path.join(process.cwd(), 'data', 'shair.db');
+  const defaultPath = process.env.VERCEL
+    ? path.join('/tmp', 'shair', 'shair.db')
+    : path.join(process.cwd(), 'data', 'shair.db');
+  const targetPath = overridePath || process.env.SHAIR_DB_PATH || defaultPath;
 
   if (dbInstance && currentDbPath === targetPath) {
     return dbInstance;

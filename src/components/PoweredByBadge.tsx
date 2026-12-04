@@ -9,8 +9,19 @@ export function ShairMark({ className = 'h-6 w-6' }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect x="2" y="10" width="8" height="12" rx="2" fill="#111827" />
-      <rect x="13" y="4" width="9" height="18" rx="2" fill="#1E3A8A" />
+      {/* Swiss precision orthogonal revenue-split conduits */}
+      <path
+        d="M7 12H11.5V8C11.5 7.17157 12.1716 6.5 13 6.5H16M11.5 12V16C11.5 16.8284 12.1716 17.5 13 17.5H16"
+        stroke="#111827"
+        strokeWidth="2"
+        strokeLinecap="butt"
+        strokeLinejoin="round"
+      />
+      {/* Primary incoming payment slate bar */}
+      <rect x="2" y="4" width="6" height="16" rx="1.75" fill="#111827" />
+      {/* Two alpine-cobalt partner split nodes */}
+      <rect x="15" y="3" width="7" height="7" rx="1.75" fill="#1E3A8A" />
+      <rect x="15" y="14" width="7" height="7" rx="1.75" fill="#1E3A8A" />
     </svg>
   );
 }
