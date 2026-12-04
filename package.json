@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Open-source Rewardful & Tolt alternative — Stripe-native SaaS affiliate & referral tracking",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -p 3104",
     "build": "next build",
