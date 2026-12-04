@@ -175,35 +175,36 @@ export function LandingClient() {
 
       {/* Scene Hero + Rising Ledger Preview */}
       <section className="relative overflow-hidden bg-[#F5F7FA]">
-        {/* Full-bleed studio calibration weights scene */}
+        {/* Right-anchored studio payment-split partner cards scene */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[560px] lg:h-[620px]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[500px] lg:left-auto lg:right-0 lg:h-[540px] lg:w-[84%] lg:max-w-[1260px]"
           aria-hidden="true"
         >
           <picture>
             <source srcSet="/images/hero-scene.webp" type="image/webp" />
             <img
               src="/images/hero-scene.jpg"
-              alt="Precision anodized slate and cobalt calibration weights on a pale light surface"
+              alt="Matte silver SaaS payment card splitting via two arched metal conduits into two alpine-cobalt partner payout cards"
               width={1376}
               height={768}
               fetchPriority="high"
-              className="h-full w-full object-cover object-[72%_48%]"
+              className="h-full w-full object-cover object-[72%_54%]"
             />
           </picture>
-          {/* Soft blend into Ink Light page on left, top, right, and bottom */}
+          {/* Soft blend into Ink Light page on left and right edges without veiling the silver card */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(90deg, #F5F7FA 0%, #F5F7FA 36%, rgba(245, 247, 250, 0.86) 52%, rgba(245, 247, 250, 0.08) 70%, rgba(245, 247, 250, 0) 94%, #F5F7FA 100%)',
+                'linear-gradient(90deg, #F5F7FA 0%, #F5F7FA 16%, rgba(245, 247, 250, 0.82) 30%, rgba(245, 247, 250, 0) 45%, rgba(245, 247, 250, 0) 95%, #F5F7FA 100%)',
             }}
           />
+          {/* Soft top and bottom fade into #F5F7FA so there is zero seam under the header or above the ledger card */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(0deg, #F5F7FA 0%, rgba(245, 247, 250, 0.9) 18%, rgba(245, 247, 250, 0) 50%)',
+                'linear-gradient(180deg, #F5F7FA 0%, rgba(245, 247, 250, 0) 14%, rgba(245, 247, 250, 0) 74%, rgba(245, 247, 250, 0.88) 90%, #F5F7FA 100%)',
             }}
           />
         </div>
