@@ -18,10 +18,7 @@ export interface RefundClawbackInput {
   originalGrossCents: number;
   originalCommissionCents: number;
   alreadyClawedBackCents: number;
-  /**
-   * Cumulative refunded gross amount on the charge/invoice (e.g., Stripe `charge.amount_refunded`).
-   * Must be >= 0. Clamped to originalGrossCents.
-   */
+  /** Cumulative refunded gross amount on the charge/invoice. Clamped to originalGrossCents. */
   cumulativeRefundedGrossCents: number;
 }
 
@@ -38,9 +35,6 @@ function assertSafeNonNegativeInt(value: number, name: string): void {
   }
 }
 
-/**
- * Convert a percentage (e.g., 30 or 22.5) to integer basis points (0..10000).
- */
 export function percentToBps(percent: number): number {
   if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
     throw new RangeError(`Commission percentage must be between 0 and 100 (got ${percent})`);
@@ -48,19 +42,12 @@ export function percentToBps(percent: number): number {
   return Math.round(percent * 100);
 }
 
-/**
- * Calculates exact integer-cent commission using BigInt half-up rounding.
- * Guarantees:
- * - Returns safe non-negative integer
- * - For percentage: 0 <= result <= grossAmountCents
- * - For fixed: 0 if grossAmountCents === 0, else fixedCommissionCents (non-negative safe integer)
- */
 export function calculateCommissionCents(input: CommissionCalculationInput): number {
   assertSafeNonNegativeInt(input.grossAmountCents, 'grossAmountCents');
-
-  if (input.grossAmountCents === 0) {
-    return 0;
+  if (input.commissionType !== 'percentage' && input.commissionType !== 'fixed') {
+    throw new RangeError(`Unsupported commissionType: ${String(input.commissionType)}`);
   }
+  if (input.grossAmountCents === 0) return 0;
 
   if (input.commissionType === 'fixed') {
     const fixed = input.fixedCommissionCents ?? 0;
@@ -73,26 +60,15 @@ export function calculateCommissionCents(input: CommissionCalculationInput): num
     throw new RangeError(`commissionBps cannot exceed 10000 (got ${input.commissionBps})`);
   }
 
-  const gross = BigInt(input.grossAmountCents);
-  const bps = BigInt(input.commissionBps);
-  // Half-up exact integer rounding: (gross * bps + 5000) / 10000
-  const commission = (gross * bps + 5000n) / 10000n;
+  const commission = (BigInt(input.grossAmountCents) * BigInt(input.commissionBps) + 5000n) / 10000n;
   const result = Number(commission);
-
   if (!Number.isSafeInteger(result) || result < 0 || result > input.grossAmountCents) {
     throw new RangeError('Commission calculation overflowed bounds');
   }
   return result;
 }
 
-/**
- * Computes proportional refund clawback in exact integer cents.
- * Uses cumulative refunded amount so multiple partial refunds summing to 100% ALWAYS
- * claw back 100% of originalCommissionCents with zero 1-cent rounding drift and zero negative balances.
- */
-export function calculateProportionalClawbackCents(
-  input: RefundClawbackInput
-): RefundClawbackResult {
+export function calculateProportionalClawbackCents(input: RefundClawbackInput): RefundClawbackResult {
   assertSafeNonNegativeInt(input.originalGrossCents, 'originalGrossCents');
   assertSafeNonNegativeInt(input.originalCommissionCents, 'originalCommissionCents');
   assertSafeNonNegativeInt(input.alreadyClawedBackCents, 'alreadyClawedBackCents');
@@ -112,25 +88,19 @@ export function calculateProportionalClawbackCents(
   }
 
   const effectiveRefund = Math.min(input.cumulativeRefundedGrossCents, input.originalGrossCents);
-
   let targetTotalClawback: number;
   if (effectiveRefund >= input.originalGrossCents) {
-    // Full refund always reverses 100% of the commission cleanly
     targetTotalClawback = input.originalCommissionCents;
   } else {
-    const origComm = BigInt(input.originalCommissionCents);
-    const refund = BigInt(effectiveRefund);
     const origGross = BigInt(input.originalGrossCents);
-    const halfGross = origGross / 2n;
-    targetTotalClawback = Number((origComm * refund + halfGross) / origGross);
-    if (targetTotalClawback > input.originalCommissionCents) {
-      targetTotalClawback = input.originalCommissionCents;
-    }
+    const computed = Number(
+      (BigInt(input.originalCommissionCents) * BigInt(effectiveRefund) + origGross / 2n) / origGross
+    );
+    targetTotalClawback = Math.min(input.originalCommissionCents, computed);
   }
 
   const maxAdditional = input.originalCommissionCents - input.alreadyClawedBackCents;
-  const rawDelta = targetTotalClawback - input.alreadyClawedBackCents;
-  const deltaClawbackCents = Math.max(0, Math.min(maxAdditional, rawDelta));
+  const deltaClawbackCents = Math.max(0, Math.min(maxAdditional, targetTotalClawback - input.alreadyClawedBackCents));
   const newTotalClawedBackCents = input.alreadyClawedBackCents + deltaClawbackCents;
   const remainingCommissionCents = input.originalCommissionCents - newTotalClawedBackCents;
 

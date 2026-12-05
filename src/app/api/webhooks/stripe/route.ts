@@ -4,21 +4,15 @@ import { getStripeWebhookSecret, verifyStripeSignature } from '@/lib/stripe-webh
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
-  const signatureHeader = request.headers.get('stripe-signature');
-  const webhookSecret = getStripeWebhookSecret();
-
   const verification = verifyStripeSignature({
     rawBody,
-    signatureHeader,
-    webhookSecret,
+    signatureHeader: request.headers.get('stripe-signature'),
+    webhookSecret: getStripeWebhookSecret(),
   });
 
   if (!verification.valid) {
     return NextResponse.json(
-      {
-        error: 'Webhook signature verification failed',
-        reason: verification.reason,
-      },
+      { error: 'Webhook signature verification failed', reason: verification.reason },
       { status: 400 }
     );
   }
@@ -31,17 +25,15 @@ export async function POST(request: NextRequest) {
   }
 
   if (!event || typeof event.id !== 'string' || typeof event.type !== 'string') {
-    return NextResponse.json(
-      { error: 'Invalid Stripe event structure: id and type are required' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'Invalid Stripe event structure: id and type are required' }, { status: 400 });
   }
 
   try {
-    const result = processStripeEvent(event);
-    return NextResponse.json({ received: true, result }, { status: 200 });
+    return NextResponse.json({ received: true, result: processStripeEvent(event) });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected processing error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Unexpected processing error' },
+      { status: 500 }
+    );
   }
 }

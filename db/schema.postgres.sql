@@ -96,12 +96,13 @@ CREATE TABLE IF NOT EXISTS commissions (
   gross_amount_cents BIGINT NOT NULL CHECK (gross_amount_cents >= 0),
   commission_cents BIGINT NOT NULL CHECK (commission_cents >= 0),
   clawed_back_cents BIGINT NOT NULL DEFAULT 0 CHECK (clawed_back_cents >= 0 AND clawed_back_cents <= commission_cents),
-  refunded_gross_cents BIGINT NOT NULL DEFAULT 0 CHECK (refunded_gross_cents >= 0),
+  refunded_gross_cents BIGINT NOT NULL DEFAULT 0 CHECK (refunded_gross_cents >= 0 AND refunded_gross_cents <= gross_amount_cents),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'paid', 'reversed', 'flagged', 'blocked')),
   fraud_flags_json JSONB NOT NULL DEFAULT '[]'::jsonb,
   payout_id TEXT NULL REFERENCES payouts(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (status != 'paid' OR payout_id IS NOT NULL)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_commissions_invoice_unique
@@ -109,6 +110,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_commissions_invoice_unique
 CREATE INDEX IF NOT EXISTS idx_commissions_charge ON commissions(stripe_charge_id);
 CREATE INDEX IF NOT EXISTS idx_commissions_subscription ON commissions(stripe_subscription_id);
 CREATE INDEX IF NOT EXISTS idx_commissions_affiliate ON commissions(affiliate_id);
+CREATE INDEX IF NOT EXISTS idx_commissions_created_at ON commissions(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_commissions_payout_id ON commissions(payout_id) WHERE payout_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS pending_refunds (
+  stripe_event_id TEXT PRIMARY KEY,
+  stripe_charge_id TEXT NULL,
+  stripe_invoice_id TEXT NULL,
+  amount_refunded_cents BIGINT NULL CHECK (amount_refunded_cents IS NULL OR amount_refunded_cents >= 0),
+  is_void BOOLEAN NOT NULL DEFAULT FALSE,
+  applied_commission_id TEXT NULL REFERENCES commissions(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS webhook_events (
   stripe_event_id TEXT PRIMARY KEY,

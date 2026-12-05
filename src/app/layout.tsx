@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import './globals.css';
 
@@ -22,17 +22,21 @@ export const metadata: Metadata = {
     'First-party Stripe affiliate tracking, integer-cent commission ledger, proportional refund clawbacks, anti-fraud checks, and partner portal for SaaS companies.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#F5F7FA',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
-    >
-      <body className="min-h-screen bg-[#F5F7FA] text-[#111827] font-sans antialiased selection:bg-[#1E3A8A]/15 selection:text-[#111827]">
+    <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}>
+      <body className="min-h-dvh bg-[#F5F7FA] text-[#111827] font-sans antialiased selection:bg-[#1E3A8A]/15 selection:text-[#111827]">
         {children}
       </body>
     </html>

@@ -1,122 +1,19 @@
-import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
 
-const SHAIR_SCRIPT = `(function(w, d) {
-  'use strict';
-  var CODE_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
-  var SLUG_RE = /^[a-z0-9][a-z0-9-]{1,47}$/;
-  var VID_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+const SHAIR_SCRIPT = `(function(w,d){'use strict';var CR=/^[a-z0-9][a-z0-9_-]{1,31}$/,SR=/^[a-z0-9][a-z0-9-]{1,47}$/,VR=/^[a-zA-Z0-9_-]{4,64}$/,el=d.currentScript,rp=el?el.getAttribute('data-program')||'':'',prog=SR.test(rp.trim().toLowerCase())?rp.trim().toLowerCase():'',rd=el?parseInt(el.getAttribute('data-cookie-days')||'60',10):60,days=!isNaN(rd)&&rd>=1&&rd<=365?rd:60,origin='';try{origin=el&&el.src?new URL(el.src,w.location.href).origin:w.location.origin}catch(e){origin=w.location.origin}function rc(n){var ps=(d.cookie||'').split(';');for(var i=0;i<ps.length;i++){var x=ps[i].indexOf('=');if(x!==-1&&ps[i].slice(0,x).trim()===n){try{return decodeURIComponent(ps[i].slice(x+1).trim())}catch(e){return null}}}return null}function wc(n,v,dy){d.cookie=n+'='+encodeURIComponent(v)+'; Path=/; Max-Age='+Math.floor(dy*86400)+'; SameSite=Lax'+(w.location.protocol==='https:'?'; Secure':'')}function sc(v){if(typeof v!=='string')return null;var s=v.trim().toLowerCase();return CR.test(s)?s:null}function gv(){var c='abcdefghijklmnopqrstuvwxyz0123456789',o='vis_';for(var i=0;i<16;i++)o+=c.charAt(Math.floor(Math.random()*c.length));return o}var ev=rc('shair_vid'),vid=ev&&VR.test(ev)?ev:gv(),p=new URLSearchParams(w.location.search||''),inc=sc(p.get('via')||p.get('ref')),act=inc||sc(rc('shair_ref'))||null;if(inc){wc('shair_ref',inc,days);wc('shair_vid',vid,days);try{fetch(origin+'/api/track/click',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:inc,program:prog||undefined,visitorId:vid,landingUrl:w.location.href,referrerUrl:d.referrer||undefined}),keepalive:true,mode:'cors'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&typeof j.cookieWindowDays==='number'&&j.cookieWindowDays>=1){wc('shair_ref',inc,j.cookieWindowDays);wc('shair_vid',vid,j.cookieWindowDays)}}).catch(function(){})}catch(e){}}w.Shair={version:'1.0.0',program:prog||null,referral:act,visitorId:vid,getCheckoutParams:function(){return act?{client_reference_id:act,metadata:{shair_referral:act,shair_visitor_id:vid}}:{}}};})(window,document);`;
 
-  var scriptEl = d.currentScript;
-  var rawProg = scriptEl ? (scriptEl.getAttribute('data-program') || '') : '';
-  var program = SLUG_RE.test(rawProg.trim().toLowerCase()) ? rawProg.trim().toLowerCase() : '';
-  var rawDays = scriptEl ? parseInt(scriptEl.getAttribute('data-cookie-days') || '60', 10) : 60;
-  var cookieDays = (!isNaN(rawDays) && rawDays >= 1 && rawDays <= 365) ? rawDays : 60;
+const ETAG = `"shair-${crypto.createHash('sha256').update(SHAIR_SCRIPT).digest('hex').slice(0, 16)}"`;
+const BASE_HEADERS = {
+  'Content-Type': 'application/javascript; charset=utf-8',
+  'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
+  ETag: ETAG,
+  'X-Content-Type-Options': 'nosniff',
+};
 
-  var apiOrigin = '';
-  try {
-    apiOrigin = scriptEl && scriptEl.src ? new URL(scriptEl.src, w.location.href).origin : w.location.origin;
-  } catch (e) {
-    apiOrigin = w.location.origin;
+export async function GET(request: NextRequest) {
+  if (request.headers.get('if-none-match') === ETAG) {
+    return new NextResponse(null, { status: 304, headers: BASE_HEADERS });
   }
-
-  function readCookie(name) {
-    var parts = (d.cookie || '').split(';');
-    for (var i = 0; i < parts.length; i++) {
-      var idx = parts[i].indexOf('=');
-      if (idx === -1) continue;
-      if (parts[i].slice(0, idx).trim() === name) {
-        try { return decodeURIComponent(parts[i].slice(idx + 1).trim()); } catch (e) { return null; }
-      }
-    }
-    return null;
-  }
-
-  function writeCookie(name, value, days) {
-    var maxAge = Math.floor(days * 86400);
-    var secure = w.location.protocol === 'https:' ? '; Secure' : '';
-    d.cookie = name + '=' + encodeURIComponent(value) + '; Path=/; Max-Age=' + maxAge + '; SameSite=Lax' + secure;
-  }
-
-  function sanitizeCode(val) {
-    if (typeof val !== 'string') return null;
-    var norm = val.trim().toLowerCase();
-    return CODE_RE.test(norm) ? norm : null;
-  }
-
-  function genVisitorId() {
-    var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    var out = 'vis_';
-    for (var i = 0; i < 16; i++) {
-      out += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return out;
-  }
-
-  var existingVid = readCookie('shair_vid');
-  var visitorId = (existingVid && VID_RE.test(existingVid)) ? existingVid : genVisitorId();
-
-  var params = new URLSearchParams(w.location.search || '');
-  var incomingCode = sanitizeCode(params.get('via') || params.get('ref'));
-  var storedCode = sanitizeCode(readCookie('shair_ref'));
-  var activeCode = incomingCode || storedCode || null;
-
-  if (incomingCode) {
-    writeCookie('shair_ref', incomingCode, cookieDays);
-    writeCookie('shair_vid', visitorId, cookieDays);
-
-    var payload = JSON.stringify({
-      code: incomingCode,
-      program: program || undefined,
-      visitorId: visitorId,
-      landingUrl: w.location.href,
-      referrerUrl: d.referrer || undefined
-    });
-
-    try {
-      fetch(apiOrigin + '/api/track/click', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true,
-        mode: 'cors'
-      })
-        .then(function(r) { return r.ok ? r.json() : null; })
-        .then(function(data) {
-          if (data && typeof data.cookieWindowDays === 'number' && data.cookieWindowDays >= 1) {
-            writeCookie('shair_ref', incomingCode, data.cookieWindowDays);
-            writeCookie('shair_vid', visitorId, data.cookieWindowDays);
-          }
-        })
-        .catch(function() {});
-    } catch (e) {}
-  }
-
-  w.Shair = {
-    version: '1.0.0',
-    program: program || null,
-    referral: activeCode,
-    visitorId: visitorId,
-    getCheckoutParams: function() {
-      if (!activeCode) return {};
-      return {
-        client_reference_id: activeCode,
-        metadata: {
-          shair_referral: activeCode,
-          shair_visitor_id: visitorId
-        }
-      };
-    }
-  };
-})(window, document);
-`;
-
-export async function GET() {
-  return new NextResponse(SHAIR_SCRIPT, {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/javascript; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return new NextResponse(SHAIR_SCRIPT, { status: 200, headers: BASE_HEADERS });
 }

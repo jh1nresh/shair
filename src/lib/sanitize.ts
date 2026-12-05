@@ -2,57 +2,35 @@ import crypto from 'node:crypto';
 
 const AFFILIATE_CODE_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const PROGRAM_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,47}$/;
-const EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const COOKIE_TOKEN_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+const EMAIL_RE =
+  /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
-/**
- * Strictly validates and normalizes an affiliate referral code (`?via=` / `?ref=`).
- * Rejects XSS payloads, SQL metacharacters, whitespace, quotes, angle brackets, and control chars.
- */
 export function sanitizeAffiliateCode(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const normalized = raw.trim().toLowerCase();
-  if (!AFFILIATE_CODE_RE.test(normalized)) {
-    return null;
-  }
-  return normalized;
+  const n = raw.trim().toLowerCase();
+  return AFFILIATE_CODE_RE.test(n) ? n : null;
 }
 
 export function sanitizeProgramSlug(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const normalized = raw.trim().toLowerCase();
-  if (!PROGRAM_SLUG_RE.test(normalized)) {
-    return null;
-  }
-  return normalized;
+  const n = raw.trim().toLowerCase();
+  return PROGRAM_SLUG_RE.test(n) ? n : null;
 }
 
-/**
- * Sanitizes a visitor ID or cookie token so header injection (\r\n, ;, =) is impossible.
- */
 export function sanitizeCookieToken(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(trimmed)) {
-    return null;
-  }
-  return trimmed;
+  const t = raw.trim();
+  return COOKIE_TOKEN_RE.test(t) ? t : null;
 }
 
-/**
- * Allows only http:// or https:// URLs. Rejects javascript:, data:, vbscript:, etc.
- */
 export function sanitizeHttpUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return null;
-  // Block control chars
-  if (/[\x00-\x1f\x7f]/.test(trimmed)) return null;
+  const t = raw.trim();
+  if (!t || t.length > 2048 || /[\x00-\x1f\x7f]/.test(t)) return null;
   try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null;
-    }
-    return parsed.toString();
+    const parsed = new URL(t);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
   } catch {
     return null;
   }
@@ -60,63 +38,51 @@ export function sanitizeHttpUrl(raw: unknown): string | null {
 
 export function sanitizeEmail(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const normalized = raw.trim().toLowerCase();
-  if (normalized.length > 254 || !EMAIL_RE.test(normalized)) {
-    return null;
-  }
-  return normalized;
+  const n = raw.trim().toLowerCase();
+  return n.length <= 254 && EMAIL_RE.test(n) ? n : null;
 }
 
 /**
- * Canonicalizes an email for self-referral comparison (strips +aliases and gmail dots).
+ * Canonicalizes an email for self-referral comparison (strips +aliases and Gmail dots).
+ * Preserves localPart when '+' appears at index 0 to prevent unrelated '+a'/' +b' collisions.
  */
 export function canonicalizeEmail(email: string): string {
   const clean = sanitizeEmail(email);
   if (!clean) return '';
   const [localPart, domain] = clean.split('@');
-  const withoutPlus = localPart.split('+')[0];
+  const plusIdx = localPart.indexOf('+');
+  const base = plusIdx > 0 ? localPart.slice(0, plusIdx) : localPart;
   if (domain === 'gmail.com' || domain === 'googlemail.com') {
-    return `${withoutPlus.replace(/\./g, '')}@gmail.com`;
+    const nodots = base.replace(/\./g, '');
+    return `${nodots || base}@gmail.com`;
   }
-  return `${withoutPlus}@${domain}`;
+  return `${base}@${domain}`;
 }
 
 export function extractEmailDomain(email: string): string | null {
   const clean = sanitizeEmail(email);
-  if (!clean) return null;
-  return clean.split('@')[1] ?? null;
+  return clean ? (clean.split('@')[1] ?? null) : null;
 }
 
 export function sanitizeDisplayText(raw: unknown, maxLen = 100): string {
   if (typeof raw !== 'string') return '';
-  // Remove angle brackets and control characters to neutralize HTML injection
-  return raw
-    .replace(/[\x00-\x1f\x7f<>]/g, '')
-    .trim()
-    .slice(0, maxLen);
+  return raw.replace(/[\x00-\x1f\x7f<>]/g, '').trim().slice(0, maxLen);
 }
 
-/**
- * Deterministic privacy-preserving IP hash (salted SHA-256 prefix) for rate/fraud checks.
- */
 export function hashIpAddress(ip: string): string {
   const salt = process.env.SHAIR_IP_SALT || 'shair-local-ip-salt-v1';
-  return crypto
-    .createHash('sha256')
-    .update(`${salt}:${ip.trim()}`)
-    .digest('hex')
-    .slice(0, 24);
+  return crypto.createHash('sha256').update(`${salt}:${ip.trim()}`).digest('hex').slice(0, 24);
 }
 
 /**
- * RFC 4180 CSV escaping + spreadsheet formula injection neutralization (=, +, -, @, tab, CR).
+ * RFC 4180 CSV escaping + spreadsheet formula injection neutralization
+ * (=, +, -, @, tab, CR, LF, and leading-whitespace formula smuggling).
  */
 export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '""';
   let str = String(value);
-  if (/^[=+\-@\t\r]/.test(str)) {
+  if (/^[\t\r\n]|^\s*[=+\-@]/.test(str)) {
     str = `'${str}`;
   }
-  const escaped = str.replace(/"/g, '""');
-  return `"${escaped}"`;
+  return `"${str.replace(/"/g, '""')}"`;
 }

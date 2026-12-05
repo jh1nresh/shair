@@ -7,36 +7,48 @@
 
 :root {
   --ease-shair: cubic-bezier(0.22, 1, 0.36, 1);
-
-  /* Ink Light ramp — Landing */
   --ink-page: #f5f7fa;
-  --ink-card: #ffffff;
-  --ink-raised: #eceff4;
   --ink-primary: #111827;
-  --ink-secondary: #4b5565;
-  --ink-muted: #6b7487;
-  --ink-hairline: rgba(17, 24, 39, 0.08);
-
-  /* Graphite Light ramp — App & Portal */
-  --graphite-page: #fafafa;
-  --graphite-card: #ffffff;
-  --graphite-raised: #f4f4f5;
-  --graphite-primary: #171717;
-  --graphite-secondary: #525252;
-  --graphite-muted: #737373;
-  --graphite-hairline: rgba(23, 23, 23, 0.08);
-
-  /* Accent & semantic */
   --accent: #1e3a8a;
   --accent-hover: #172e6e;
-  --semantic-positive: #16a34a;
-  --semantic-negative: #dc2626;
 }
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background-color: var(--ink-page);
     color: var(--ink-primary);
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid rgba(30, 58, 138, 0.45);
+    outline-offset: 2px;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on touch inputs */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }
 
@@ -47,7 +59,7 @@
 @keyframes shair-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -56,58 +68,62 @@
 }
 
 .shair-enter {
-  animation: shair-enter 360ms var(--ease-shair) both;
+  animation: shair-enter 240ms var(--ease-shair) both;
 }
 
 .shair-enter-delay-1 {
-  animation: shair-enter 380ms var(--ease-shair) 60ms both;
+  animation: shair-enter 260ms var(--ease-shair) 50ms both;
 }
 
-.shair-enter-delay-2 {
-  animation: shair-enter 400ms var(--ease-shair) 120ms both;
+.shair-toast {
+  animation: shair-enter 180ms var(--ease-shair) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shair-enter,
-  .shair-enter-delay-1,
-  .shair-enter-delay-2 {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-/* Precision range slider for the savings calculator */
 input[type="range"].shair-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
   border-radius: 4px;
   background: rgba(17, 24, 39, 0.12);
-  outline: none;
+  touch-action: pan-y;
 }
 
 input[type="range"].shair-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: #1e3a8a;
+  background: var(--accent);
   border: 2px solid #ffffff;
   box-shadow: 0 1px 2px rgba(17, 24, 39, 0.24);
   cursor: pointer;
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-input[type="range"].shair-slider::-webkit-slider-thumb:hover {
-  background: #172e6e;
+  transition: background-color 150ms var(--ease-shair), transform 150ms var(--ease-shair);
 }
 
 input[type="range"].shair-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: #1e3a8a;
+  background: var(--accent);
   border: 2px solid #ffffff;
   box-shadow: 0 1px 2px rgba(17, 24, 39, 0.24);
   cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  input[type="range"].shair-slider::-webkit-slider-thumb:hover {
+    background: var(--accent-hover);
+  }
 }

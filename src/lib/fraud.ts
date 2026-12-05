@@ -7,15 +7,23 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
   'outlook.com',
   'hotmail.com',
   'live.com',
+  'msn.com',
   'icloud.com',
   'me.com',
+  'mac.com',
   'proton.me',
   'protonmail.com',
+  'pm.me',
   'hey.com',
   'fastmail.com',
   'aol.com',
   'zoho.com',
   'yandex.com',
+  'gmx.com',
+  'mail.com',
+  'duck.com',
+  'tuta.io',
+  'tutanota.com',
 ]);
 
 export type FraudFlagCode =
@@ -58,7 +66,6 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
   const flags: FraudFlag[] = [];
   let riskScore = 0;
 
-  // 1. Missing or invalid affiliate code
   if (!input.affiliate) {
     flags.push({
       code: 'invalid_affiliate_code',
@@ -68,7 +75,6 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
     return { allowed: false, decision: 'blocked', riskScore: 100, flags };
   }
 
-  // 2. Inactive / paused / pending / blocked affiliate
   if (input.affiliate.status !== 'active') {
     flags.push({
       code: 'inactive_affiliate',
@@ -78,7 +84,6 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
     return { allowed: false, decision: 'blocked', riskScore: 100, flags };
   }
 
-  // 3. Exact self-referral email match (including +aliases and Gmail dots)
   if (input.customerEmail) {
     const custCanon = canonicalizeEmail(input.customerEmail);
     const affCanon = canonicalizeEmail(input.affiliate.email);
@@ -90,15 +95,9 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
       });
       riskScore += 95;
     } else if (input.blockSameDomain) {
-      // 4. Same corporate domain self-referral check
       const custDomain = extractEmailDomain(input.customerEmail);
       const affDomain = extractEmailDomain(input.affiliate.email);
-      if (
-        custDomain &&
-        affDomain &&
-        custDomain === affDomain &&
-        !PUBLIC_EMAIL_DOMAINS.has(custDomain)
-      ) {
+      if (custDomain && affDomain && custDomain === affDomain && !PUBLIC_EMAIL_DOMAINS.has(custDomain)) {
         flags.push({
           code: 'self_referral_domain',
           severity: 'high',
@@ -109,7 +108,6 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
     }
   }
 
-  // 5. Same IP as affiliate signup
   if (
     input.customerIpHash &&
     input.affiliate.signup_ip_hash &&
@@ -123,7 +121,6 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
     riskScore += 55;
   }
 
-  // 6. Duplicate IP click spike
   const threshold = input.ipSpikeThreshold ?? 15;
   if ((input.recentClicksFromSameIp ?? 0) >= threshold) {
     flags.push({
@@ -135,9 +132,7 @@ export function evaluateAttributionFraud(input: FraudCheckInput): FraudEvaluatio
   }
 
   const clampedScore = Math.min(100, riskScore);
-  const hasCritical = flags.some((f) => f.severity === 'critical');
-
-  if (hasCritical || clampedScore >= 90) {
+  if (flags.some((f) => f.severity === 'critical') || clampedScore >= 90) {
     return { allowed: false, decision: 'blocked', riskScore: clampedScore, flags };
   }
   if (flags.length > 0) {

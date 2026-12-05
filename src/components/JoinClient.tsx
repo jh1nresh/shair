@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Copy } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { formatBps, formatCurrencyCents } from '@/lib/format';
 import { PoweredByBadge, ShairMark } from './PoweredByBadge';
+import { BTN_PRIMARY, CARD_CLS, CopyButton, INPUT_CLS } from './ui';
 
 interface PublicProgram {
   id: string;
@@ -31,7 +32,6 @@ interface SignupResult {
 export function JoinClient({ programSlug }: { programSlug: string }) {
   const [program, setProgram] = useState<PublicProgram | null>(null);
   const [notFound, setNotFound] = useState(false);
-
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -40,17 +40,12 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<SignupResult | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetch(`/api/public/programs/${encodeURIComponent(programSlug)}`)
       .then(async (r) => {
-        if (!r.ok) {
-          setNotFound(true);
-          return;
-        }
-        const json = await r.json();
-        setProgram(json.program);
+        if (!r.ok) return setNotFound(true);
+        setProgram((await r.json()).program);
       })
       .catch(() => setNotFound(true));
   }, [programSlug]);
@@ -73,39 +68,22 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
         }),
       });
       const json = await res.json();
-      if (!res.ok) {
-        setError(json.error || 'Could not complete signup');
-        return;
-      }
+      if (!res.ok) return setError(json.error || 'Could not complete signup');
       setCreated(json.affiliate);
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function copyUrl(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // ignore
-    }
-  }
-
   if (notFound) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAFA] px-6 text-[#171717]">
-        <div className="w-full max-w-md rounded-[12px] border border-[#171717]/8 bg-white p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#FAFAFA] px-6 text-[#171717]">
+        <div className={`${CARD_CLS} w-full max-w-md p-8`}>
           <h1 className="text-2xl font-medium text-[#171717]">Program not found</h1>
-          <p className="mt-2 text-sm leading-6 text-[#525252]">
-            The affiliate program <code className="font-mono text-xs">{programSlug}</code> is paused
-            or does not exist.
+          <p className="mt-2 break-words text-sm leading-6 text-[#525252]">
+            The affiliate program <code className="font-mono text-xs">{programSlug}</code> is paused or does not exist.
           </p>
-          <Link
-            href="/join/pulseflow"
-            className="mt-6 inline-flex h-10 items-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-xs font-medium text-white transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E]"
-          >
+          <Link href="/join/pulseflow" className={`${BTN_PRIMARY} mt-6 h-10 px-4 text-xs`}>
             <span>View PulseFlow demo program</span>
             <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
           </Link>
@@ -116,8 +94,11 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
 
   if (!program) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-sm text-[#737373]">
-        Loading affiliate program
+      <div className="min-h-dvh bg-[#FAFAFA] px-6 py-12">
+        <div className="mx-auto max-w-xl">
+          <div className="h-6 w-24 rounded bg-[#171717]/8" />
+          <div className={`${CARD_CLS} mt-6 min-h-[520px] p-8`} aria-busy="true" />
+        </div>
       </div>
     );
   }
@@ -133,28 +114,24 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
     'yourname';
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] px-6 py-12 text-[#171717]">
+    <div className="min-h-dvh bg-[#FAFAFA] px-6 py-12 pb-[max(3rem,env(safe-area-inset-bottom))] text-[#171717]">
       <div className="mx-auto max-w-xl">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2">
-            <ShairMark className="h-6 w-6 shrink-0" />
+            <ShairMark className="h-6 w-6" />
             <span className="text-base font-medium leading-none text-[#171717]">Shair</span>
           </Link>
-          <Link
-            href="/portal"
-            className="text-xs font-normal text-[#525252] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#171717]"
-          >
+          <Link href="/portal" className="text-xs text-[#525252] transition-colors duration-150 hover:text-[#171717]">
             Already a partner? Sign in
           </Link>
         </div>
 
-        <div className="mt-6 rounded-[12px] border border-[#171717]/8 bg-white p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+        <div className={`${CARD_CLS} mt-6 p-6 sm:p-8`}>
           <p className="text-xs text-[#737373]">Affiliate partner program</p>
-
-          <h1 className="mt-2 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717]">
+          <h1 className="mt-2 break-words text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717]">
             {program.name}
           </h1>
-          <p className="mt-2 text-sm leading-6 text-[#525252]">
+          <p className="mt-2 break-words text-sm leading-6 text-[#525252]">
             Earn <span className="font-medium text-[#171717]">{commissionDisplay}</span>
             {program.recurring_months
               ? ` for ${program.recurring_months} months`
@@ -162,78 +139,57 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
                 ? ' for lifetime'
                 : ''}{' '}
             on every paying customer referred to{' '}
-            <span className="font-mono text-xs text-[#171717]">{program.product_url}</span>.
+            <span className="font-mono text-xs [overflow-wrap:anywhere] text-[#171717]">{program.product_url}</span>.
           </p>
 
-          <div className="mt-6 grid grid-cols-3 gap-4 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] p-4 text-xs">
-            <div>
-              <div className="text-[#737373]">Commission</div>
-              <div className="mt-1 font-mono text-base font-medium tabular-nums text-[#171717]">
-                {program.commission_type === 'percentage'
+          <div className="mt-6 grid grid-cols-3 gap-3 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] p-4 text-xs">
+            {[
+              [
+                'Commission',
+                program.commission_type === 'percentage'
                   ? formatBps(program.commission_bps)
-                  : formatCurrencyCents(program.fixed_commission_cents)}
+                  : formatCurrencyCents(program.fixed_commission_cents),
+              ],
+              ['Cookie window', `${program.cookie_window_days}d`],
+              ['Min payout', formatCurrencyCents(program.min_payout_cents)],
+            ].map(([label, val]) => (
+              <div key={label} className="min-w-0">
+                <div className="truncate text-[#737373]">{label}</div>
+                <div className="mt-1 truncate font-mono text-base font-medium tabular-nums text-[#171717]" title={val}>
+                  {val}
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="text-[#737373]">Cookie window</div>
-              <div className="mt-1 font-mono text-base font-medium tabular-nums text-[#171717]">
-                {program.cookie_window_days}d
-              </div>
-            </div>
-            <div>
-              <div className="text-[#737373]">Min payout</div>
-              <div className="mt-1 font-mono text-base font-medium tabular-nums text-[#171717]">
-                {formatCurrencyCents(program.min_payout_cents)}
-              </div>
-            </div>
+            ))}
           </div>
 
           {created ? (
             <div className="mt-6 space-y-4">
               <div className="rounded-[8px] border border-[#171717]/10 bg-[#F4F4F5] p-4 text-xs leading-5 text-[#171717]">
-                <div className="font-medium">
+                <div className="break-words font-medium">
                   Partner account created for {created.name} ·{' '}
-                  {created.status === 'active'
-                    ? 'Referral link active'
-                    : 'Pending founder approval'}
+                  {created.status === 'active' ? 'Referral link active' : 'Pending founder approval'}
                 </div>
-                <div className="mt-1 text-[#525252]">
-                  Save your portal access key below to sign in anytime.
-                </div>
+                <div className="mt-1 text-[#525252]">Save your portal access key below to sign in anytime.</div>
               </div>
 
               <div>
                 <div className="text-xs text-[#737373]">Your referral link</div>
-                <div className="mt-2 flex items-center justify-between gap-2 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] px-3 py-2.5">
-                  <span className="truncate font-mono text-xs font-medium text-[#171717]">
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-[8px] border border-[#171717]/8 bg-[#FAFAFA] px-3 py-2">
+                  <span className="min-w-0 truncate font-mono text-xs font-medium text-[#171717]" title={created.referral_url}>
                     {created.referral_url}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => copyUrl(created.referral_url)}
-                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[6px] bg-[#1E3A8A] px-3 text-xs font-medium text-white transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E]"
-                  >
-                    {copied ? (
-                      <Check className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-                    ) : (
-                      <Copy className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-                    )}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
-                  </button>
+                  <CopyButton text={created.referral_url} variant="primary" minWidthClass="min-w-[88px]" className="h-8" />
                 </div>
               </div>
 
               <div>
                 <div className="text-xs text-[#737373]">Portal access key</div>
-                <div className="mt-2 rounded-[8px] bg-[#171717] px-3 py-2.5 font-mono text-xs text-[#E5E5E5]">
+                <div className="mt-2 break-all rounded-[8px] bg-[#171717] px-3 py-2.5 font-mono text-xs text-[#E5E5E5]">
                   {created.portal_access_key}
                 </div>
               </div>
 
-              <Link
-                href={`/portal/${created.code}`}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98]"
-              >
+              <Link href={`/portal/${created.code}`} className={`${BTN_PRIMARY} h-11 w-full px-4 text-sm`}>
                 <span>Open partner dashboard</span>
                 <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               </Link>
@@ -241,26 +197,13 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
           ) : (
             <form onSubmit={handleSubmit} className="mt-6 space-y-4 text-xs">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
+                <div className="min-w-0">
                   <label className="font-medium text-[#525252]">Full name or brand</label>
-                  <input
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Alex Kim"
-                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
-                  />
+                  <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex Kim" className={INPUT_CLS} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="font-medium text-[#525252]">Email address</label>
-                  <input
-                    required
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="alex@creator.dev"
-                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
-                  />
+                  <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="alex@creator.dev" className={INPUT_CLS} />
                 </div>
               </div>
 
@@ -269,38 +212,32 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
                   Custom handle (<span className="font-mono">?via=</span>)
                 </label>
                 <input
+                  maxLength={32}
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="alexkim"
-                  className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 font-mono text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
+                  className={`${INPUT_CLS} font-mono`}
                 />
-                <div className="mt-2 font-mono text-xs text-[#737373]">
+                <div className="mt-2 font-mono text-xs [overflow-wrap:anywhere] text-[#737373]">
                   Preview: {program.product_url.replace(/\/+$/, '')}/?via=
                   <span className="font-medium text-[#171717]">{previewSlug}</span>
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
+                <div className="min-w-0">
                   <label className="font-medium text-[#525252]">Payout method</label>
-                  <select
-                    value={payoutMethod}
-                    onChange={(e) => setPayoutMethod(e.target.value)}
-                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
-                  >
+                  <select value={payoutMethod} onChange={(e) => setPayoutMethod(e.target.value)} className={INPUT_CLS}>
                     <option value="wise">Wise (USD / EUR / GBP)</option>
                     <option value="paypal">PayPal</option>
                     <option value="stripe_connect">Stripe Connect</option>
                   </select>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="font-medium text-[#525252]">Payout email or account</label>
-                  <input
-                    value={payoutDetails}
-                    onChange={(e) => setPayoutDetails(e.target.value)}
-                    placeholder="Defaults to your email"
-                    className="mt-2 h-10 w-full rounded-[8px] border border-[#171717]/12 bg-[#FAFAFA] px-3 text-sm text-[#171717] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#1E3A8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20"
-                  />
+                  <input maxLength={120} value={payoutDetails} onChange={(e) => setPayoutDetails(e.target.value)} placeholder="Defaults to your email" className={INPUT_CLS} />
                 </div>
               </div>
 
@@ -310,11 +247,7 @@ export function JoinClient({ programSlug }: { programSlug: string }) {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1E3A8A] px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#172E6E] active:scale-[0.98] disabled:opacity-60"
-              >
+              <button type="submit" disabled={submitting} className={`${BTN_PRIMARY} h-11 w-full px-4 text-sm`}>
                 <span>
                   {submitting
                     ? 'Creating partner link'
